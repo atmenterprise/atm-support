@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>ATM — Apps That Matter</title>
+  <rect width="64" height="64" rx="14" fill="#ffde59"/>
+  <g fill="#252620">
+    <circle cx="29" cy="33" r="19"/>
+    <path d="M39 15h12v37H39z"/>
+  </g>
+  <circle cx="29" cy="33" r="8" fill="#ffde59"/>
+</svg>
