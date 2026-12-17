@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="ATM Support">
+  <title>ATM Support</title>
+  <!-- The ATM "a" mark, drawn as a speech bubble with a typing indicator in its counter. -->
+  <rect width="64" height="64" rx="14" fill="#ffde59"/>
+  <g fill="#252620">
+    <circle cx="29" cy="33" r="19"/>
+    <path d="M39 15h12v37H39z"/>
+    <path d="M15.5 43.5 9 55.5l13.5-5.2z"/>
+  </g>
+  <g fill="#ffde59">
+    <circle cx="20.5" cy="33" r="3.3"/>
+    <circle cx="29" cy="33" r="3.3"/>
+    <circle cx="37.5" cy="33" r="3.3"/>
+  </g>
+</svg>

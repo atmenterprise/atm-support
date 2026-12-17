@@ -9,6 +9,9 @@ services:
       PGDATABASE: support
       PGUSER: support
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Local development only: treats every request as this user. Never set it on a reachable server.
+      DEV_USER_EMAIL: ${DEV_USER_EMAIL:-}
+      DEV_USER_ROLE: ${DEV_USER_ROLE:-admin}
     depends_on:
       db:
         condition: service_healthy

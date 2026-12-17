@@ -19,10 +19,17 @@
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --success: oklch(0.6 0.15 155);
+  --info: oklch(0.55 0.17 255);
+  --warning: oklch(0.62 0.15 65);
   --border: oklch(0.922 0 0);
   --input: oklch(0.885 0 0);
   --ring: oklch(0.708 0 0);
   --surface: oklch(0.985 0 0);
+  --rail: #252620;
+  --rail-foreground: #fafaf7;
+  --rail-muted: #b9b8ad;
+  --brand: #ffde59;
+  --brand-foreground: #252620;
 }
 
 .dark {
@@ -41,10 +48,13 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --success: oklch(0.72 0.16 155);
+  --info: oklch(0.72 0.14 255);
+  --warning: oklch(0.78 0.14 75);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --surface: oklch(0.12 0 0);
+  --rail: #111210;
 }
 
 @theme inline {
@@ -68,10 +78,17 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-info: var(--info);
+  --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-surface: var(--surface);
+  --color-rail: var(--rail);
+  --color-rail-foreground: var(--rail-foreground);
+  --color-rail-muted: var(--rail-muted);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
 }
 
 @layer base {
@@ -81,4 +98,32 @@
     @apply bg-surface font-sans text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+}
+
+/* Knowledge base articles: rendered from Markdown, so styled by element. */
+@layer components {
+  .prose { @apply text-[15px] leading-7 text-foreground; }
+  .prose > * + * { @apply mt-4; }
+  .prose h2 { @apply mt-8 text-lg font-semibold tracking-tight; }
+  .prose h3 { @apply mt-6 text-base font-semibold; }
+  .prose a { @apply font-medium underline underline-offset-4; }
+  .prose ul { @apply list-disc pl-5; }
+  .prose ol { @apply list-decimal pl-5; }
+  .prose li + li { @apply mt-1.5; }
+  .prose code { @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-[13px]; }
+  .prose pre { @apply overflow-x-auto rounded-lg border bg-muted/60 p-4 text-[13px] leading-6; }
+  .prose pre code { @apply bg-transparent p-0; }
+  .prose table { @apply w-full border-collapse text-sm; }
+  .prose th { @apply border-b py-2 pr-4 text-left font-medium; }
+  .prose td { @apply border-b py-2 pr-4 align-top text-muted-foreground; }
+}
+
+/* Conversation messages: tighter than articles, and images stay inside the bubble. */
+@layer components {
+  .prose-chat { @apply text-sm leading-6; }
+  .prose-chat > * + * { @apply mt-2.5; }
+  .prose-chat h1, .prose-chat h2, .prose-chat h3 { @apply mt-4 text-[15px] font-semibold; }
+  .prose-chat img { @apply max-h-80 rounded-md border; }
+  .prose-chat pre { @apply p-3 text-[12.5px] leading-5; }
+  .prose blockquote { @apply border-l-2 pl-3 text-muted-foreground; }
 }

@@ -1,0 +1,59 @@
+{
+  "$comment": "Products shown in the support portal. Set active to false to retire a product: it disappears from the issue form, and tickets already raised for it still show its name. Keep ids stable, because they are stored with each ticket. Icons are served from public/. versions (optional, newest first) are offered as suggestions in the Version field; people can still type another.",
+  "products": [
+    {
+      "id": "openmarkdown",
+      "name": "OpenMarkdown",
+      "description": "Markdown editor for AI agents",
+      "icon": "/openmarkdown-logo.svg",
+      "url": "https://www.appsthatmatter.uk/openmarkdown/",
+      "active": true,
+      "versions": [
+        "0.2.0",
+        "0.1.0"
+      ]
+    },
+    {
+      "id": "koonj",
+      "name": "Koonj",
+      "description": "File lifecycle management",
+      "icon": "/koonj-mark.svg",
+      "url": "https://www.appsthatmatter.uk/koonj/",
+      "active": true,
+      "versions": [
+        "0.1.1",
+        "0.1.0"
+      ]
+    },
+    {
+      "id": "langbraid",
+      "name": "LangBraid",
+      "description": "AI agent framework for Java",
+      "icon": "/langbraid-mark.png",
+      "url": "https://www.appsthatmatter.uk/langbraid/",
+      "active": true,
+      "versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "id": "storage-connectors",
+      "name": "Storage connectors",
+      "description": "Connectors for Java and Koonj",
+      "icon": "/storage-connectors-mark.svg",
+      "url": "https://www.appsthatmatter.uk/storage-connectors/",
+      "active": true,
+      "versions": [
+        "0.1.1",
+        "0.1.0"
+      ]
+    },
+    {
+      "id": "content-studio",
+      "name": "ATM Content Studio",
+      "description": "AI content creation",
+      "url": "https://www.appsthatmatter.uk/",
+      "active": false
+    }
+  ]
+}
