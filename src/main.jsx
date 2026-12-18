@@ -5,8 +5,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { AppShell, PageColumn } from '@/components/layout/app-shell';
 import { PageHeader } from '@/components/layout/page-header';
 import { ProductsProvider } from '@/lib/products';
-import { Link, matchPath, usePath } from '@/lib/router';
-import { SessionProvider } from '@/lib/session';
+import { useEffect } from 'react';
+import { Loading } from '@/components/common/load-state';
+import { Link, matchPath, navigate, usePath } from '@/lib/router';
+import { SessionProvider, useSession } from '@/lib/session';
 import { HomePage } from './pages/home.jsx';
 import { AssistPage } from './pages/assist.jsx';
 import { ArticlePage, KnowledgeBasePage } from './pages/knowledge-base.jsx';
@@ -47,8 +49,20 @@ function NotFound() {
   );
 }
 
+// Signed out, people see only the home page and the pages to sign in or create an account.
+const publicPaths = new Set(['/', '/login', '/signup']);
+
 function Router() {
   const path = usePath();
+  const { user, loading } = useSession();
+  const blocked = !user && !publicPaths.has(path);
+
+  useEffect(() => {
+    if (loading || !blocked) return;
+    navigate(`/login?next=${encodeURIComponent(path + window.location.search)}`, { replace: true });
+  }, [loading, blocked, path]);
+
+  if (blocked) return <PageColumn><Loading /></PageColumn>;
   for (const [pattern, render] of routes) {
     const params = matchPath(pattern, path);
     if (params) return render(params);

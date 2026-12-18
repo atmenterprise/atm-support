@@ -47,8 +47,14 @@ async function call(request) {
   return data;
 }
 
+// Neon accepted the credentials but the support API doesn't see a session, for example
+// when the browser blocks the sign-in service's cookie. Say so instead of doing nothing.
+const noSession = () => new Error('You’re signed in, but we couldn’t start your session. Allow cookies for this site, then reload the page and try again.');
+
 export function SessionProvider({ children }) {
   const [state, setState] = useState({ loading: true, user: null, authState: 'signed-out', signInAvailable: false });
+  // A one-off confirmation shown at the top of the next page, such as "Your account is ready".
+  const [flash, setFlash] = useState('');
 
   const refresh = useCallback(async () => {
     try {
@@ -79,7 +85,8 @@ export function SessionProvider({ children }) {
       throw failure;
     }
     const next = await refresh();
-    if (next.authState !== 'unverified') return { needsVerification: false };
+    if (next.user) return { needsVerification: false, user: next.user };
+    if (next.authState !== 'unverified') throw noSession();
     await sendVerificationCode(email);
     return { needsVerification: true };
   }, [refresh, sendVerificationCode]);
@@ -89,7 +96,8 @@ export function SessionProvider({ children }) {
     // No session means Neon requires verification and has already emailed a code.
     if (!data?.token) return { needsVerification: true };
     const next = await refresh();
-    if (next.authState !== 'unverified') return { needsVerification: false };
+    if (next.user) return { needsVerification: false, user: next.user };
+    if (next.authState !== 'unverified') throw noSession();
     await sendVerificationCode(email);
     return { needsVerification: true };
   }, [refresh, sendVerificationCode]);
@@ -98,7 +106,9 @@ export function SessionProvider({ children }) {
   const verifyEmail = useCallback(async ({ email, otp, password }) => {
     await call(client => client.emailOtp.verifyEmail({ email, otp }));
     if (password) await call(client => client.signIn.email({ email, password }));
-    return refresh();
+    const next = await refresh();
+    if (password && !next.user) throw noSession();
+    return next;
   }, [refresh]);
 
   const requestPasswordReset = useCallback(email =>
@@ -118,8 +128,8 @@ export function SessionProvider({ children }) {
   }, []);
 
   const value = useMemo(() => ({
-    ...state, refresh, signIn, signUp, sendVerificationCode, verifyEmail, requestPasswordReset, resetPassword, signOut, updateUser,
-  }), [state, refresh, signIn, signUp, sendVerificationCode, verifyEmail, requestPasswordReset, resetPassword, signOut, updateUser]);
+    ...state, flash, setFlash, refresh, signIn, signUp, sendVerificationCode, verifyEmail, requestPasswordReset, resetPassword, signOut, updateUser,
+  }), [state, flash, refresh, signIn, signUp, sendVerificationCode, verifyEmail, requestPasswordReset, resetPassword, signOut, updateUser]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  BookOpen, ChevronsUpDown, Inbox, LogIn, LogOut, Mail, MessageSquareText, Moon, PanelLeft, Plus, Search, Settings, Sun, UserRoundCog,
+  BookOpen, ChevronsUpDown, CircleCheck, X, Inbox, LogIn, LogOut, Mail, MessageSquareText, Moon, PanelLeft, Plus, Search, Settings, Sun, UserRoundCog,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -186,7 +186,8 @@ function Sidebar({ collapsed, onToggle }) {
   const path = usePath();
   const { user } = useSession();
   const staff = isStaff(user);
-  const items = [
+  // Signed out, the sidebar offers only the theme and sign-in, at its foot.
+  const items = !user ? [] : [
     { to: '/assist', label: 'Ask ATM Assist', icon: MessageSquareText, match: /^\/assist/ },
     user && { to: '/tickets', label: staff ? 'Ticket views' : 'My requests', icon: Inbox, match: /^\/(tickets|views)/ },
     { to: '/new', label: staff ? 'New ticket' : 'Submit a request', icon: Plus, match: /^\/new/ },
@@ -238,7 +239,7 @@ function Sidebar({ collapsed, onToggle }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {!collapsed && <p className="mb-1.5 px-2 text-[11px] font-medium text-muted-foreground">Support</p>}
+        {!collapsed && user && <p className="mb-1.5 px-2 text-[11px] font-medium text-muted-foreground">Support</p>}
         <nav id="main-navigation" aria-label="Main" className="grid gap-0.5">
           {items.map(item => <NavLink key={item.to} {...item} active={item.match.test(path)} collapsed={collapsed} />)}
         </nav>
@@ -260,7 +261,10 @@ function Sidebar({ collapsed, onToggle }) {
 function MobileNav() {
   const path = usePath();
   const { user } = useSession();
-  const items = [
+  const [dark, toggleTheme] = useDarkTheme();
+  const items = !user ? [
+    { to: '/login', label: 'Sign in', icon: LogIn, match: /^\/(login|signup)/ },
+  ] : [
     { to: '/assist', label: 'Get help', icon: MessageSquareText, match: /^\/assist/ },
     user && { to: '/tickets', label: 'Requests', icon: Inbox, match: /^\/(tickets|views)/ },
     isStaff(user) && { to: '/new', label: 'New', icon: Plus, match: /^\/new/ },
@@ -279,6 +283,11 @@ function MobileNav() {
           <Icon className="size-5" aria-hidden="true" /> {label}
         </Link>
       ))}
+      {!user && (
+        <button type="button" onClick={toggleTheme} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted-foreground">
+          {dark ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />} {dark ? 'Light' : 'Dark'}
+        </button>
+      )}
     </nav>
   );
 }
@@ -301,6 +310,7 @@ function TopBar() {
         <img src="/atm-support-agent.svg" alt="" className="size-7 rounded-md" />
         <span className="text-sm font-semibold">ATM Support</span>
       </Link>
+      {user && (<>
       <form role="search" onSubmit={search} className="relative ml-auto w-full max-w-xs">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
@@ -316,7 +326,23 @@ function TopBar() {
           ? <Link to="/new"><Plus aria-hidden="true" /> New ticket</Link>
           : <Link to="/assist"><MessageSquareText aria-hidden="true" /> Get help</Link>}
       </Button>
+      </>)}
     </header>
+  );
+}
+
+// The confirmation left by sign-in or sign-up, shown once on the page it leads to.
+function FlashBanner() {
+  const { flash, setFlash } = useSession();
+  if (!flash) return null;
+  return (
+    <div role="status" className="mx-auto mt-4 flex w-full max-w-5xl items-start gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm max-sm:mx-4 max-sm:w-auto">
+      <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+      <p className="flex-1">{flash}</p>
+      <button type="button" onClick={() => setFlash('')} className="text-muted-foreground hover:text-foreground" aria-label="Dismiss">
+        <X className="size-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -326,6 +352,14 @@ export function AppShell({ children }) {
   const main = useRef(null);
   const [collapsed, toggleSidebar] = useSidebarCollapsed();
   useEffect(() => main.current?.scrollTo(0, 0), [path]);
+  // A confirmation belongs to the page it led to: clear it when the person moves on.
+  const { flash, setFlash } = useSession();
+  const flashPath = useRef(null);
+  useEffect(() => {
+    if (!flash) { flashPath.current = null; return; }
+    if (flashPath.current === null) flashPath.current = path;
+    else if (flashPath.current !== path) setFlash('');
+  }, [flash, path, setFlash]);
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -333,7 +367,7 @@ export function AppShell({ children }) {
         <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
-          <main ref={main} className="min-h-0 flex-1 overflow-y-auto max-md:pb-14">{children}</main>
+          <main ref={main} className="min-h-0 flex-1 overflow-y-auto max-md:pb-14"><FlashBanner />{children}</main>
         </div>
         <MobileNav />
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUp, ArrowUpRight, BookOpen, ClipboardList, Inbox, Lightbulb, MessageSquareText, Ticket } from 'lucide-react';
+import { ArrowRight, ArrowUp, ArrowUpRight, BookOpen, ClipboardList, Inbox, Lightbulb, LogIn, MessageSquareText, Ticket, UserPlus } from 'lucide-react';
 import { PageColumn } from '@/components/layout/app-shell';
 import { ContactOptions } from '@/components/common/contact-options';
 import { Loading } from '@/components/common/load-state';
@@ -11,6 +11,7 @@ import { useProducts } from '@/lib/products';
 import { Link, navigate } from '@/lib/router';
 import { useSession } from '@/lib/session';
 import { isStaff } from '@/lib/tickets';
+import { cn } from '@/lib/utils';
 
 const examples = [
   'Koonj archive fails with a checksum error',
@@ -120,14 +121,15 @@ export function HomePage() {
 
         {user && <RecentRequests />}
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-3">
-          {[
-            { to: '/kb', icon: BookOpen, title: 'Browse the knowledge base', text: user ? 'Guides and answers for every product.' : 'Guides and answers for every product. Sign in to read them.' },
+        <div className={cn('mt-10 grid gap-4', user ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+          {(user ? [
+            { to: '/kb', icon: BookOpen, title: 'Browse the knowledge base', text: 'Guides and answers for every product.' },
             { to: '/new', icon: ClipboardList, title: 'Prefer a form?', text: 'Fill in every detail of your request yourself.' },
-            user
-              ? { to: '/tickets', icon: Inbox, title: 'My requests', text: 'Follow conversations with the support team.' }
-              : { to: '/login', icon: Inbox, title: 'Track your requests', text: 'Sign in to follow conversations with the support team.' },
-          ].map(({ to, icon: Icon, title, text }) => (
+            { to: '/tickets', icon: Inbox, title: 'My requests', text: 'Follow conversations with the support team.' },
+          ] : [
+            { to: '/login', icon: LogIn, title: 'Sign in', text: 'Ask ATM Assist, raise requests and follow them with the support team.' },
+            { to: '/signup', icon: UserPlus, title: 'Create an account', text: 'Use the email address you report issues with, so earlier requests appear too.' },
+          ]).map(({ to, icon: Icon, title, text }) => (
             <Link key={to} to={to} className="group grid content-start gap-2 rounded-xl border bg-card p-5 shadow-xs outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
               <span className="font-semibold">{title}</span>

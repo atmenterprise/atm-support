@@ -6,14 +6,14 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/layout/page-header';
-import { Link, navigate, useSearchParam } from '@/lib/router';
+import { navigate, useSearchParam } from '@/lib/router';
 import { useSession } from '@/lib/session';
 
 /*
  * Sign in, create an account, verify an email address and reset a password, all
  * with Neon Auth. Codes for verification and password resets arrive by email.
  *
- * ?next=/tickets/1001 returns the person there once they're signed in.
+ * ?next=/tickets/1001 returns the person there once they're signed in; otherwise they go home.
  */
 const screens = {
   'sign-in': { title: 'Sign in', description: 'Follow your requests and reply to the support team.', submit: 'Sign in', pending: 'Signing in…' },
@@ -24,7 +24,7 @@ const screens = {
 };
 
 // Only paths inside the portal, so ?next= can't send someone to another site.
-const safeNext = value => (/^\/(?!\/)/.test(value) && !value.startsWith('/login') && !value.startsWith('/signup') ? value : '/tickets');
+const safeNext = value => (/^\/(?!\/)/.test(value) && !value.startsWith('/login') && !value.startsWith('/signup') ? value : '/');
 
 function Field({ id, label, hint, ...props }) {
   return (
@@ -50,9 +50,12 @@ export function SignInPage({ initialMode = 'sign-in' }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  // The support team's home is its ticket views, so send them straight there.
+  const destination = signedIn => (next === '/' && ['agent', 'admin'].includes(signedIn?.role) ? '/tickets' : next);
+
   useEffect(() => {
-    if (user) navigate(next, { replace: true });
-  }, [user, next]);
+    if (user) navigate(destination(user), { replace: true });
+  }, [user, next]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Someone signed in with Neon but not yet verified lands straight on the code step.
   useEffect(() => {
@@ -60,6 +63,12 @@ export function SignInPage({ initialMode = 'sign-in' }) {
     if (session.authEmail) setEmail(current => current || session.authEmail);
     setMode('verify');
   }, [loading, session.authState, session.authEmail]);
+
+  // Signed in: confirm it on the next page and take them there.
+  function finish(message, signedIn) {
+    session.setFlash(message);
+    navigate(destination(signedIn), { replace: true });
+  }
 
   function go(nextMode, message = '') {
     setMode(nextMode);
@@ -77,17 +86,20 @@ export function SignInPage({ initialMode = 'sign-in' }) {
       if (mode === 'sign-in') {
         setEmail(form.email);
         setPassword(form.password);
-        const { needsVerification } = await session.signIn(form);
-        if (needsVerification) go('verify', `We sent a code to ${form.email}.`);
+        const { needsVerification, user: signedIn } = await session.signIn(form);
+        if (needsVerification) go('verify', `Confirm your email to finish signing in. We sent a code to ${form.email}.`);
+        else finish(`Welcome back${signedIn?.displayName ? `, ${signedIn.displayName}` : ''}. You’re signed in.`, signedIn);
       } else if (mode === 'sign-up') {
         if (form.password !== form.confirm) throw new Error('The passwords don’t match.');
         setEmail(form.email);
         setPassword(form.password);
-        const { needsVerification } = await session.signUp(form);
-        if (needsVerification) go('verify', `We sent a code to ${form.email}.`);
+        const { needsVerification, user: signedIn } = await session.signUp(form);
+        if (needsVerification) go('verify', `Your account has been created. We sent a code to ${form.email} to confirm your email address.`);
+        else finish('Your account has been created and you’re signed in.', signedIn);
       } else if (mode === 'verify') {
         const result = await session.verifyEmail({ email, otp: form.otp.trim(), password });
-        if (!result.user) go('sign-in', 'Your email is verified. Sign in to continue.');
+        if (result.user) finish('Your email is verified and your account is ready.', result.user);
+        else go('sign-in', 'Your email is verified. Sign in to continue.');
       } else if (mode === 'forgot') {
         setEmail(form.email);
         await session.requestPasswordReset(form.email);
@@ -147,7 +159,7 @@ export function SignInPage({ initialMode = 'sign-in' }) {
                 <Alert>
                   <Info aria-hidden="true" />
                   <AlertDescription className="text-muted-foreground">
-                    Accounts aren’t available on this portal yet. You can still submit a request without signing in.
+                    Accounts aren’t available on this portal yet. Email the support team instead.
                   </AlertDescription>
                 </Alert>
               )}
@@ -195,7 +207,6 @@ export function SignInPage({ initialMode = 'sign-in' }) {
                   </button>
                 </p>
               )}
-              <Link to="/new" className="underline underline-offset-4">Submit a request without an account</Link>
             </CardFooter>
           </fieldset>
         </form>
