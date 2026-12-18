@@ -1,16 +1,10 @@
 import express from 'express';
 import { db } from '../db/index.js';
-import { clearAuthCookie, requireUser, signInAvailable } from '../lib/auth.js';
+import { requireUser, signInAvailable } from '../lib/auth.js';
 
 const field = value => typeof value === 'string' ? value.trim() : '';
 
 export function accountRoutes(app, { activeProductIds }) {
-  // Signing in and out happens with Neon Auth in the browser. This only forgets the attachment cookie.
-  app.delete('/api/session', (req, res) => {
-    clearAuthCookie(req, res);
-    res.json({ ok: true });
-  });
-
   function settingsFor(user) {
     const { defaultProduct = '', ticketUpdates = true } = user.settings ?? {};
     return {
@@ -22,7 +16,7 @@ export function accountRoutes(app, { activeProductIds }) {
   }
 
   // The signed-in user as the browser sees it, settings included.
-  const sessionUser = user => user && { id: user.id, role: user.role, ...settingsFor(user) };
+  const sessionUser = user => user && { id: user.id, role: user.role, access: user.access, ...settingsFor(user) };
 
   app.get('/api/session', (req, res) => res.json({ user: sessionUser(req.user), authState: req.authState, signInAvailable }));
 

@@ -62,8 +62,10 @@ The portal sends email through Gmail SMTP (`server/lib/mailer.js`, messages in `
 | When | Who gets it |
 | --- | --- |
 | A ticket is created, from the form or ATM Assist | The admin. Replying goes to the requester. |
-| Someone's account is created (their first sign-in with a verified email) | The person (a welcome) and the admin |
-| `npm run users -- <email> --role agent` (or `admin`) gives someone a support role | The person and the admin |
+| Someone's account is created (their first sign-in with a verified email) | The person (a welcome, saying it's waiting for approval) |
+| A new account is waiting for approval | The admin (with a link to the Users page) |
+| An admin approves an account as a paid customer, or denies it | The person |
+| An admin gives someone a support role (agent or admin), on the Users page or with `npm run users` | The person and the admin |
 
 Mail is sent after the response, so it never slows a request down, and a failed send is logged without failing the request. Without `SMTP_USER` and `SMTP_PASS`, nothing is sent.
 
@@ -92,14 +94,15 @@ Message text is rendered from Markdown and sanitized in the browser. Images in m
 
 ## Accounts
 
-People sign up and sign in with [Neon Auth](https://neon.com/docs/auth/overview) (Managed Better Auth) using an email and password. A signed-in customer sees all their requests under **My requests** and follows each one's status and conversation. Anyone can still submit a request without an account.
+People sign up and sign in with [Neon Auth](https://neon.com/docs/auth/overview) (Managed Better Auth) using an email and password. Signed out, people see only the home page.
 
-**How it fits together.** The browser signs in with Neon Auth directly (`src/lib/auth-client.js`, `src/lib/session.jsx`). Neon issues a JWT that lasts 15 minutes, and the browser sends it to the API as `Authorization: Bearer …`. The server checks it against Neon's public keys (`server/lib/neon-auth.js`), then finds or creates the matching portal user (`server/lib/auth.js`). Pages and routes only see `req.user`, so they didn't change.
+**How it fits together.** The browser never talks to Neon directly. It signs up, signs in and out through `/api/auth/*` on the portal's own origin (`src/lib/auth-client.js`, `src/lib/session.jsx`), which the server proxies to Neon with `@neon/auth/server` (`server/lib/neon-auth.js`). Neon's session cookies are rewritten as first-party, `HttpOnly`, `SameSite=Lax` cookies, so browsers that block third-party cookies (Safari, Brave, private windows) keep people signed in, and no token is readable by page scripts. On every API request the server looks up the session from those cookies (a signed cache cookie keeps this under a millisecond for 5 minutes, then Neon is asked again), and finds or creates the matching portal user (`server/lib/auth.js`). Pages and routes only see `req.user`.
 
 - **Verified email only.** Tickets are matched to people by email, so the API ignores accounts until their email address is verified. After signing up, people enter the 6-digit code Neon emails them. Without this check, someone could sign up with another person's address and read their tickets.
-- **Paid customers.** The portal is for paying customers. Everyone who signs up starts as a `customer`: they can read the knowledge base, chat with ATM Assist and follow requests raised earlier from their email address, but can't raise tickets. Run `npm run users -- <email> --role paid` to let a paying customer raise tickets. Agents and admins can always raise tickets and see every ticket.
-- **Existing tickets and accounts.** At their first sign-in, a person is linked to the portal user with the same email. Requests they raised without an account then show up for them, and staff created with `npm run users` keep their role. Give support staff their role *before* they sign in for the first time, or change it afterwards with the same command.
-- **Images in messages.** `<img>` tags can't send a bearer token. So the API also stores the token in an `HttpOnly` cookie limited to `/api/attachments`, and accepts it only for reading files there.
+- **Approval.** The portal is for paying customers. A new account is a guest (`customer`) waiting for approval: it can sign in, read the knowledge base and follow requests raised earlier from its email address, but can't use ATM Assist or raise tickets. The admin is emailed, and the person is told their account is waiting. An administrator then opens **Users** in the sidebar (`/admin/users`) and chooses **Approve as paid** or **Deny**; the person gets an email either way. The same page changes anyone's role later: guest, paid customer, support agent or administrator. Administrators can't change their own role, so there's always someone left to manage users.
+- **Roles.** `customer` (guest), `paid` (ATM Assist and tickets), `agent` (works every ticket), `admin` (works every ticket and manages users). Agents and admins see every ticket.
+- **The first administrator.** Set `PORTAL_ADMIN_EMAILS` to your email address before you sign up. That account becomes an admin when it links, and you manage everyone else from the Users page.
+- **Existing tickets and accounts.** At their first sign-in, a person is linked to the portal user with the same email. Requests they raised without an account then show up for them, and roles given in advance are kept.
 - **Password resets** use an emailed code as well.
 
 ### Set up Neon Auth
@@ -107,13 +110,14 @@ People sign up and sign in with [Neon Auth](https://neon.com/docs/auth/overview)
 1. In the [Neon Console](https://console.neon.tech), open your project and go to **Auth**. Enable it on the branch your `DATABASE_URL` points to.
 2. Under **Configuration**, turn on **Email and password**, and turn on **Verify email at sign-up**. Neon sends the verification and password reset emails.
 3. Under **Domains**, add every origin the portal runs on, such as `https://support.example.com` and your Vercel URL. Add `http://localhost:5173` and `http://localhost:3000` for local development.
-4. Copy the **Auth Base URL** and set it as `NEON_AUTH_URL` (`VITE_NEON_AUTH_URL` works too, the name Neon's Vercel integration uses): in Vercel's environment variables, or in `.env` for Docker and `npm run dev`. The frontend build includes it, so redeploy or rebuild after changing it.
+4. Copy the **Auth Base URL** and set it as `NEON_AUTH_BASE_URL` (`NEON_AUTH_URL` and `VITE_NEON_AUTH_URL`, the name Neon's Vercel integration uses, work too). Set `NEON_AUTH_COOKIE_SECRET` to at least 32 random characters (`openssl rand -hex 32`) and keep it the same across deployments. Both are server-side only: in Vercel's environment variables, or in `.env` for Docker and `npm run dev`.
+5. Set `PORTAL_ADMIN_EMAILS` to the first administrator's email address.
 
-Without `NEON_AUTH_URL`, nobody can sign in and the sign-in page says accounts aren't available. Neon keeps its own users in the `neon_auth` schema. The portal's `users.auth_id` column holds each person's Neon user id.
+Without `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET`, nobody can sign in and the sign-in page says accounts aren't available. Session cookies are `Secure`, so outside `localhost` the portal must be served over HTTPS. Neon keeps its own users in the `neon_auth` schema. The portal's `users.auth_id` column holds each person's Neon user id.
 
 ### Develop signed-in features
 
-Set `DEV_USER_EMAIL` in `.env` to treat every request as that user instead of signing in, and `DEV_USER_ROLE` to `customer`, `agent` or `admin` (default `admin`). The account menu then lists every user under **Development: view as**, so you can switch between the customer and agent sides of a conversation. Use this only on your own machine: anyone who can reach the server can act as any user. The app refuses to run on Vercel with `DEV_USER_EMAIL` set.
+Set `DEV_USER_EMAIL` in `.env` to treat every request as that user instead of signing in, and `DEV_USER_ROLE` to `customer`, `paid`, `agent` or `admin` (default `admin`). The account menu then lists every user under **Development: view as**, so you can switch between the customer and agent sides of a conversation. Use this only on your own machine: anyone who can reach the server can act as any user. The app refuses to run on Vercel with `DEV_USER_EMAIL` set.
 
 ## Project layout
 
@@ -149,7 +153,9 @@ The frontend is served from Vercel's CDN and the API runs as one serverless func
    | Variable | Meaning |
    | --- | --- |
    | `DATABASE_URL` | PostgreSQL connection URL, with `sslmode=require`. A Marketplace integration sets it (or `POSTGRES_URL`) for you. |
-   | `NEON_AUTH_URL` or `VITE_NEON_AUTH_URL` | Neon Auth's Auth Base URL, so people can sign up and sign in. See [Set up Neon Auth](#set-up-neon-auth). |
+   | `NEON_AUTH_BASE_URL` | Neon Auth's Auth Base URL, so people can sign up and sign in. See [Set up Neon Auth](#set-up-neon-auth). |
+   | `NEON_AUTH_COOKIE_SECRET` | At least 32 random characters (`openssl rand -hex 32`). Signs the session cache cookie. |
+   | `PORTAL_ADMIN_EMAILS` | The first administrator's email address. Everyone else is managed on the Users page. |
    | `SMTP_USER`, `SMTP_PASS` | Gmail address and app password for email notifications. See [Set up Gmail SMTP](#set-up-gmail-smtp). |
    | `CRON_SECRET` | A random string, such as the output of `openssl rand -hex 24`. Vercel sends it with the daily cleanup job; without it, the job's endpoint is off. |
    | `AGENT_URL`, `AGENT_TOKEN`, `AGENT_TIMEOUT_MS` | Optional, see [Connect an AI agent](#connect-an-ai-agent). Keep the timeout under 30 seconds, the function's time limit. |
@@ -159,7 +165,7 @@ The frontend is served from Vercel's CDN and the API runs as one serverless func
 
 Preview deployments migrate whatever database their environment variables point to. Give previews their own database (Neon's Vercel integration can create a branch per preview), or scope `DATABASE_URL` to Production only.
 
-Manage users and tickets with the CLI from your machine by pointing it at the same database:
+Roles are managed on the Users page. The CLI still works from your machine against the same database, for example to recover admin access:
 
 ```sh
 DATABASE_URL='postgres://…' npm run users -- sam@example.com --role agent

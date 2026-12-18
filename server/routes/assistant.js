@@ -9,8 +9,7 @@ import { requireSubmitter } from '../lib/auth.js';
 /*
  * ATM Assist conversations. A customer describes the problem; the agent suggests
  * articles and fills in a ticket draft; the customer either marks it solved or
- * creates the ticket. Guests can chat too (the session id is their key to it), but
- * only paid customers and the support team can turn a conversation into a ticket.
+ * creates the ticket. Only paid customers and the support team can use it.
  */
 const MAX_MESSAGES = 60;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -101,6 +100,9 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
     return rows.map(row => ({ id: row.id, url: `/api/attachments/${row.id}`, filename: row.filename, contentType: row.content_type, size: row.size }));
   }
 
+  // ATM Assist is an AI agent for paid customers and the support team.
+  app.use('/api/assistant', requireSubmitter);
+
   app.post('/api/assistant/sessions', async (req, res) => {
     const name = req.user?.displayName?.split(' ')[0];
     const greeting = {
@@ -149,7 +151,7 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
     res.json({ session: sessionJson(next) });
   });
 
-  app.post('/api/assistant/sessions/:id/ticket', requireSubmitter, sessionParam, express.json({ limit: '64kb' }), async (req, res) => {
+  app.post('/api/assistant/sessions/:id/ticket', sessionParam, express.json({ limit: '64kb' }), async (req, res) => {
     const row = req.chat;
     check(row.outcome !== 'resolved', 'This conversation was marked as solved. Start a new one to raise a ticket.');
     const draft = applyEdits(row.draft, req.body?.draft);

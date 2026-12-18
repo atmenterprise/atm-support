@@ -14,6 +14,7 @@ import { AssistPage } from './pages/assist.jsx';
 import { ArticlePage, KnowledgeBasePage } from './pages/knowledge-base.jsx';
 import { NewTicketPage } from './pages/new-ticket.jsx';
 import { SettingsPage } from './pages/settings.jsx';
+import { AdminUsersPage } from './pages/admin-users.jsx';
 import { SignInPage } from './pages/sign-in.jsx';
 import { TicketPage } from './pages/ticket.jsx';
 import { ViewsPage } from './pages/views.jsx';
@@ -32,6 +33,7 @@ const routes = [
   ['/login', () => <PageColumn><SignInPage /></PageColumn>],
   ['/signup', () => <PageColumn><SignInPage key="sign-up" initialMode="sign-up" /></PageColumn>],
   ['/settings', () => <PageColumn><SettingsPage /></PageColumn>],
+  ['/admin/users', () => <PageColumn><AdminUsersPage /></PageColumn>],
 ];
 
 function NotFound() {

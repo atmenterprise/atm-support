@@ -7,8 +7,6 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
-      args:
-        NEON_AUTH_URL: ${NEON_AUTH_URL:-}
     restart: unless-stopped
     ports:
       - "${SUPPORT_BIND:-127.0.0.1}:${SUPPORT_PORT:-3000}:3000"
@@ -18,7 +16,9 @@ services:
       PGUSER: support
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       # Neon Auth: lets people sign up and sign in. See README.md.
-      NEON_AUTH_URL: ${NEON_AUTH_URL:-}
+      NEON_AUTH_BASE_URL: ${NEON_AUTH_BASE_URL:-${NEON_AUTH_URL:-}}
+      NEON_AUTH_COOKIE_SECRET: ${NEON_AUTH_COOKIE_SECRET:-}
+      PORTAL_ADMIN_EMAILS: ${PORTAL_ADMIN_EMAILS:-}
       # Email through Gmail SMTP. See README.md.
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}

@@ -5,7 +5,9 @@ import { cleanup } from './db/cleanup.js';
 import { attachUser, devRoutes, ready } from './lib/auth.js';
 import { loadKnowledgeBase, loadProducts } from './lib/catalog.js';
 import { InputError } from './lib/errors.js';
+import { authProxyRoutes } from './lib/neon-auth.js';
 import { accountRoutes } from './routes/account.js';
+import { adminRoutes } from './routes/admin.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { attachmentRoutes, MAX_ATTACHMENT_BYTES } from './routes/attachments.js';
 import { canAccess, ticketRoutes } from './routes/tickets.js';
@@ -56,6 +58,9 @@ export async function createApp({ staticDir } = {}) {
 
   app.get('/api/products', (_req, res) => res.json({ products }));
 
+  // Sign-up, sign-in and sessions, proxied to Neon Auth so its cookies stay on this origin.
+  authProxyRoutes(app);
+
   // Everything below can depend on the users that initialization creates.
   app.use('/api', async (_req, _res, next) => {
     await ready();
@@ -78,6 +83,7 @@ export async function createApp({ staticDir } = {}) {
   });
 
   accountRoutes(app, { activeProductIds });
+  adminRoutes(app);
   attachmentRoutes(app, { canAccess });
   const { createTicket } = ticketRoutes(app, { products, activeProductIds, articles });
   assistantRoutes(app, { products, articles, createTicket });

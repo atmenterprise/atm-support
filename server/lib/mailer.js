@@ -60,7 +60,8 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
  * running until the mail has gone; a long-running server just carries on.
  */
 export function sendInBackground(...messages) {
-  const sending = Promise.all(messages.map(message => sendMail(message)));
+  // Falsy entries are skipped, so callers can write `condition && someEmail(...)`.
+  const sending = Promise.all(messages.filter(Boolean).map(message => sendMail(message)));
   waitUntil(sending);
   return sending;
 }

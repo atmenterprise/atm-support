@@ -67,41 +67,71 @@ export function ticketCreatedEmail(ticket) {
 // To a person whose portal account was just created.
 export function welcomeEmail(user) {
   const staff = user.role === 'agent' || user.role === 'admin';
+  const pending = user.access === 'pending';
   return {
     to: user.email,
-    subject: 'Welcome to Apps That Matter Support',
+    subject: pending ? 'Your Apps That Matter Support account is waiting for approval' : 'Welcome to Apps That Matter Support',
     ...layout({
       heading: `Welcome${user.displayName ? `, ${user.displayName}` : ''}`,
       paragraphs: [
-        'Your Apps That Matter Support account is ready.',
+        pending ? 'Your Apps That Matter Support account has been created.' : 'Your Apps That Matter Support account is ready.',
         staff
           ? `You have ${roleNames[user.role]} access, so you can work tickets from the support team’s views.`
           : user.role === 'paid'
-            ? 'You can now raise tickets, follow their progress, reply to the support team and read the knowledge base. Requests you sent earlier from this email address appear in your account too.'
-            : 'You can read the knowledge base and follow requests you sent earlier from this email address. Raising new tickets is for paid customers: contact the support team to upgrade your account.',
+            ? 'You can now use ATM Assist, raise tickets, follow their progress and reply to the support team. Requests you sent earlier from this email address appear in your account too.'
+            : 'The support team will review your account and email you once it’s approved. Until then you can sign in as a guest and follow requests you sent earlier from this email address.',
       ],
       button: { href: `${APP_URL}${staff ? '/tickets' : '/'}`, label: staff ? 'Open ticket views' : 'Go to Support' },
     }),
   };
 }
 
-// To the admin: someone created an account.
-export function newAccountEmail(user) {
+// To the admin: a new account is waiting for review.
+export function accessRequestEmail(user) {
   return {
     to: ADMIN_EMAIL,
-    subject: `New account: ${user.email}`,
+    subject: `Account waiting for approval: ${user.email}`,
     ...layout({
-      heading: 'A new account was created',
+      heading: 'A new account is waiting for approval',
       rows: [
         ['Name', user.displayName || '—'],
         ['Email', user.email],
-        ['Role', roleNames[user.role] ?? user.role],
       ],
+      paragraphs: ['Approve it as a paid customer, give it another role, or deny it on the Users page.'],
+      button: { href: `${APP_URL}/admin/users`, label: 'Review on the Users page' },
+    }),
+  };
+}
+
+// To a person whose account an admin approved as a paid customer.
+export function accessApprovedEmail(user) {
+  return {
+    to: user.email,
+    subject: 'Your Apps That Matter Support account is approved',
+    ...layout({
+      heading: 'Your account is approved',
       paragraphs: [
-        'If they are a paying customer, let them raise tickets with: npm run users -- ' + user.email + ' --role paid',
-        'To give them a support role instead, run: npm run users -- ' + user.email + ' --role agent',
+        `Your account ${user.email} now has paid customer access to Apps That Matter Support.`,
+        'You can use ATM Assist to find a fix, raise tickets and follow them with the support team.',
+      ],
+      button: { href: `${APP_URL}/assist`, label: 'Ask ATM Assist' },
+    }),
+  };
+}
+
+// To a person whose account request an admin denied.
+export function accessDeniedEmail(user) {
+  return {
+    to: user.email,
+    subject: 'Your Apps That Matter Support account request',
+    ...layout({
+      heading: 'We couldn’t approve your account',
+      paragraphs: [
+        `Apps That Matter Support is for paying customers, and we couldn’t match ${user.email} to a subscription.`,
+        `If you think this is a mistake, reply to this email or write to ${ADMIN_EMAIL} and we’ll take another look.`,
       ],
     }),
+    replyTo: ADMIN_EMAIL,
   };
 }
 

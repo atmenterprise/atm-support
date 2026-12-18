@@ -1,15 +1,20 @@
 import { db } from '../db/index.js';
-import { newAccountEmail, welcomeEmail } from './emails.js';
+import { accessRequestEmail, welcomeEmail } from './emails.js';
 import { sendInBackground } from './mailer.js';
-import { authUrl, verifyAuthToken } from './neon-auth.js';
+import { authConfigured, sessionIdentity } from './neon-auth.js';
 
 /*
- * Identity seam. People sign up and sign in with Neon Auth in the browser, which
- * sends its token as `Authorization: Bearer <jwt>`. attachUser verifies it and finds
- * the portal user with that Neon id, or, the first time, links the portal user with
- * the same email. So tickets raised before signing up show up for them, and staff
- * accounts made with `npm run users` keep their role. Routes only depend on
- * req.user, requireUser and requireStaff.
+ * Identity seam. People sign up and sign in with Neon Auth through the portal's own
+ * /api/auth proxy, which keeps Neon's session in HttpOnly cookies on this origin.
+ * attachUser looks up that session and finds the portal user with that Neon id, or,
+ * the first time, links the portal user with the same email. So tickets raised
+ * before signing up show up for them, and roles given in advance are kept.
+ *
+ * Access: a new account is a guest (`customer`) waiting for review. An admin
+ * approves it as a paid customer, or denies it, on the Users page. Only paid
+ * customers and the support team use ATM Assist and raise tickets.
+ * PORTAL_ADMIN_EMAILS (comma-separated) names the first admins, so somebody can
+ * open the Users page; everyone else's role is managed there.
  *
  * For local development, DEV_USER_EMAIL treats every request as that user, and
  * the account menu can switch to any other user. It must never be set on a
@@ -20,8 +25,10 @@ const devUserEmail = process.env.DEV_USER_EMAIL?.trim() || null;
 const devUserRole = process.env.DEV_USER_ROLE?.trim() || 'admin';
 const DEV_COOKIE = 'atm_dev_user';
 
-export const signInAvailable = Boolean(authUrl) && !devMode;
+export const signInAvailable = authConfigured && !devMode;
+export const ROLES = ['customer', 'paid', 'agent', 'admin'];
 export const STAFF_ROLES = new Set(['agent', 'admin']);
+const adminEmails = (process.env.PORTAL_ADMIN_EMAILS ?? '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean);
 export const isStaff = user => Boolean(user && STAFF_ROLES.has(user.role));
 // The support portal is for paying customers: only they and the support team raise tickets.
 export const SUBMIT_ROLES = new Set(['paid', 'agent', 'admin']);
@@ -30,7 +37,12 @@ export const canSubmit = user => Boolean(user && SUBMIT_ROLES.has(user.role));
 export const BOT = { email: 'assist@bot.support.invalid', name: 'ATM Assist' };
 export let botUserId = null;
 
-export const userColumns = 'id, email, display_name AS "displayName", role, settings';
+// access: approved (paid or staff), pending (a new account waiting for review), denied, or guest.
+export const accessColumn = `CASE WHEN role <> 'customer' THEN 'approved'
+  WHEN access_decision = 'denied' THEN 'denied'
+  WHEN access_decision IS NULL AND auth_id IS NOT NULL THEN 'pending'
+  ELSE 'guest' END`;
+export const userColumns = `id, email, display_name AS "displayName", role, settings, ${accessColumn} AS access`;
 
 export async function upsertUser(email, { role, name } = {}) {
   const { rows } = await db.query(
@@ -47,10 +59,12 @@ async function initAuth() {
   // Every reachable deployment on Vercel, previews included, is public: impersonation there would let anyone act as anyone.
   if (devMode && process.env.VERCEL) throw new Error('DEV_USER_EMAIL must not be set on Vercel.');
   botUserId = (await upsertUser(BOT.email, { role: 'bot', name: BOT.name })).id;
-  if (!authUrl && !devMode) console.warn('NEON_AUTH_URL is not set: nobody can sign in.');
+  if (!authConfigured && !devMode) console.warn('NEON_AUTH_BASE_URL and NEON_AUTH_COOKIE_SECRET are not set: nobody can sign in.');
+  // The first admins. Their accounts link to these rows when they sign up.
+  for (const email of adminEmails) await upsertUser(email, { role: 'admin' });
   if (!devMode) return;
   console.warn(`DEV_USER_EMAIL is set: requests are treated as ${devUserEmail} (${devUserRole}) and anyone can switch user. Use this for local development only.`);
-  if (!['customer', 'agent', 'admin'].includes(devUserRole)) throw new Error('DEV_USER_ROLE must be customer, agent or admin.');
+  if (!ROLES.includes(devUserRole)) throw new Error(`DEV_USER_ROLE must be one of: ${ROLES.join(', ')}.`);
   await upsertUser(devUserEmail, { role: devUserRole });
 }
 
@@ -68,24 +82,6 @@ export function ready() {
 function readCookie(req, name) {
   const match = new RegExp(`(?:^|;\\s*)${name}=([^;]+)`).exec(req.headers.cookie ?? '');
   return match ? decodeURIComponent(match[1]) : null;
-}
-
-/*
- * Images in messages load with <img src="/api/attachments/…">, which can't send a
- * header. So a verified token is also kept in a cookie that only that path receives,
- * and that is only accepted for reads.
- */
-const AUTH_COOKIE = 'atm_auth';
-
-const authCookieOptions = req => ({
-  httpOnly: true,
-  sameSite: 'lax',
-  path: '/api/attachments',
-  secure: req.secure || req.get('x-forwarded-proto') === 'https',
-});
-
-export function clearAuthCookie(req, res) {
-  res.clearCookie(AUTH_COOKIE, authCookieOptions(req));
 }
 
 const selectByAuthId = authId =>
@@ -109,9 +105,10 @@ async function linkedUser(identity) {
 
   try {
     const inserted = await db.query(
-      `INSERT INTO users (email, role, display_name, auth_id) VALUES ($1, 'customer', NULLIF($2, ''), $3)
+      `INSERT INTO users (email, role, display_name, auth_id, signed_up_at) VALUES ($1, 'customer', NULLIF($2, ''), $3, now())
        ON CONFLICT ((lower(email))) DO UPDATE
-         SET auth_id = EXCLUDED.auth_id, display_name = COALESCE(users.display_name, EXCLUDED.display_name)
+         SET auth_id = EXCLUDED.auth_id, signed_up_at = now(),
+             display_name = COALESCE(users.display_name, EXCLUDED.display_name)
          WHERE users.auth_id IS NULL AND users.role <> 'bot'
        RETURNING ${userColumns}`,
       [identity.email, identity.name, identity.authId],
@@ -122,7 +119,8 @@ async function linkedUser(identity) {
       return null;
     }
     // This runs once per person: their first signed-in request with a verified email.
-    sendInBackground(welcomeEmail(created), newAccountEmail(created));
+    // A new guest account waits for an admin to review it.
+    sendInBackground(welcomeEmail(created), created.access === 'pending' && accessRequestEmail(created));
     return created;
   } catch (error) {
     // Two first requests at once: the other one linked the user.
@@ -142,9 +140,9 @@ async function devUser(req) {
 
 /*
  * Sets req.user, and req.authState: 'signed-in', 'signed-out', 'unverified' for a
- * valid token whose email isn't verified yet, 'invalid' for a token that doesn't
- * verify, or 'conflict' when its email is linked to a different Neon user. Tickets
- * are matched to people by email, so an unverified address never counts as signed in.
+ * session whose email isn't verified yet, or 'conflict' when its email is linked to
+ * a different Neon user. Tickets are matched to people by email, so an unverified
+ * address never counts as signed in.
  */
 export async function attachUser(req, res, next) {
   if (devMode) {
@@ -153,21 +151,9 @@ export async function attachUser(req, res, next) {
     return next();
   }
 
-  const bearer = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') ?? '')?.[1] ?? null;
-  // The attachment cookie counts only where it is meant for: reading files.
-  const forFiles = ['GET', 'HEAD'].includes(req.method) && req.originalUrl.startsWith('/api/attachments/');
-  const cookieToken = forFiles ? readCookie(req, AUTH_COOKIE) : null;
-  const identity = await verifyAuthToken(bearer ?? cookieToken);
-
+  const identity = await sessionIdentity(req, res);
   req.user = identity?.emailVerified ? await linkedUser(identity) : null;
-  // 'invalid': a token was sent but didn't verify. 'conflict': its email belongs to another sign-in account.
-  req.authState = req.user ? 'signed-in'
-    : identity ? (identity.emailVerified ? 'conflict' : 'unverified')
-    : bearer ? 'invalid' : 'signed-out';
-
-  if (bearer && req.user && readCookie(req, AUTH_COOKIE) !== bearer) {
-    res.cookie(AUTH_COOKIE, bearer, { ...authCookieOptions(req), maxAge: Math.max(identity.expiresAt - Date.now(), 0) });
-  }
+  req.authState = req.user ? 'signed-in' : identity ? (identity.emailVerified ? 'conflict' : 'unverified') : 'signed-out';
   next();
 }
 
@@ -177,8 +163,20 @@ export function requireUser(req, res, next) {
 }
 
 export function requireSubmitter(req, res, next) {
-  if (!req.user) return res.status(401).json({ error: 'Sign in to raise a ticket.' });
-  if (!canSubmit(req.user)) return res.status(403).json({ error: 'Raising tickets is for paid customers. Contact the support team to upgrade your account.' });
+  if (!req.user) return res.status(401).json({ error: 'Sign in to continue.' });
+  if (!canSubmit(req.user)) {
+    return res.status(403).json({
+      error: req.user.access === 'pending'
+        ? 'Your account is waiting for approval. You can use ATM Assist and raise tickets once the support team approves it.'
+        : 'ATM Assist and tickets are for paid customers. Contact the support team to upgrade your account.',
+    });
+  }
+  next();
+}
+
+export function requireAdmin(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Sign in to continue.' });
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only administrators can do this.' });
   next();
 }
 

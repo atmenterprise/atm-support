@@ -17,6 +17,13 @@ ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('customer', 'p
 -- The user's id in Neon Auth (the token's sub claim). Set at their first signed-in request.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_id text;
 CREATE UNIQUE INDEX IF NOT EXISTS users_auth_id_key ON users (auth_id);
+-- An admin's review of an account, on the Users page. A signed-up customer with no
+-- decision is waiting for approval; 'denied' closes the request.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS access_decision text CHECK (access_decision IN ('approved', 'denied'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_by uuid REFERENCES users (id) ON DELETE SET NULL;
+-- When the person first signed in with a verified email.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS signed_up_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS support_issues (
     reference uuid PRIMARY KEY,

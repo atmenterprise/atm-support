@@ -19,6 +19,9 @@ import { useProducts } from '@/lib/products';
 import { Link, navigate, useSearchParam } from '@/lib/router';
 import { useSession } from '@/lib/session';
 import { canSubmit } from '@/lib/tickets';
+import { PageColumn } from '@/components/layout/app-shell';
+import { Loading } from '@/components/common/load-state';
+import { PaidOnlyNotice } from '@/components/common/paid-only';
 import { cn } from '@/lib/utils';
 
 const starters = [
@@ -259,7 +262,7 @@ function ArticlePreview({ slug, onBack }) {
   );
 }
 
-export function AssistPage() {
+function AssistWorkspace() {
   const assistant = useAssistant();
   const { session, send, resolve, reset, pending, error } = assistant;
   const { user } = useSession();
@@ -407,4 +410,12 @@ export function AssistPage() {
       )}
     </div>
   );
+}
+
+// ATM Assist is for paid customers and the support team; guests see why they can't use it.
+export function AssistPage() {
+  const { user, loading } = useSession();
+  if (loading) return <PageColumn><Loading /></PageColumn>;
+  if (!canSubmit(user)) return <PageColumn className="max-w-2xl pt-8"><PaidOnlyNotice /></PageColumn>;
+  return <AssistWorkspace />;
 }

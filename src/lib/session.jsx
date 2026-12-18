@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
-import { authClient, authToken } from './auth-client.js';
+import { authClient } from './auth-client.js';
 
 /*
  * Who is signed in. Accounts live in Neon Auth: this provider signs people up, in
- * and out there, and the support API reads the token Neon issues. `user` is the
+ * and out there (through the same-origin /api/auth proxy), and the support API
+ * reads the session from the cookies that sets. `user` is the
  * portal user the server reports, so pages never talk to Neon Auth directly.
  *
  * The API only trusts verified email addresses, because tickets are matched to
@@ -48,17 +49,14 @@ async function call(request) {
 }
 
 // Neon accepted the credentials but the support API doesn't see a session. Say why instead of doing nothing.
-function noSession({ authState, hasToken }) {
-  if (authState === 'error') {
-    return new Error('Your password was accepted, but the support service didn’t answer. Please try again in a minute.');
-  }
-  if (!hasToken) {
-    return new Error('Your password was accepted, but your browser didn’t keep the sign-in. Allow cookies for this site (or turn off third-party cookie blocking), then reload and try again.');
-  }
+function noSession({ authState }) {
   if (authState === 'conflict') {
     return new Error('This email address is already linked to a different sign-in account. Contact the support team to fix it.');
   }
-  return new Error('Your password was accepted, but the support service couldn’t confirm your sign-in. Please try again in a minute, or contact the support team.');
+  if (authState === 'error') {
+    return new Error('Your password was accepted, but the support service didn’t answer. Please try again in a minute.');
+  }
+  return new Error('Your password was accepted, but we couldn’t start your session. Reload the page and try again, or contact the support team.');
 }
 
 export function SessionProvider({ children }) {
@@ -67,18 +65,16 @@ export function SessionProvider({ children }) {
   const [flash, setFlash] = useState('');
 
   const refresh = useCallback(async () => {
-    // Whether the browser has a sign-in token to send, to tell a blocked cookie from a refused token.
-    const hasToken = Boolean(await authToken());
     try {
       const { user, authState = 'signed-out', signInAvailable } = await api('/api/session');
       // The address waiting for its code, from Neon's session, so the code step survives a reload.
       const authEmail = authState === 'unverified' ? (await authClient?.getSession())?.data?.user?.email ?? '' : '';
-      const next = { loading: false, user, authState, authEmail, signInAvailable, hasToken };
+      const next = { loading: false, user, authState, authEmail, signInAvailable };
       setState(next);
       return next;
     } catch {
       // 'error' only explains a failed sign-in; nothing else treats it as signed in.
-      const next = { loading: false, user: null, authState: 'error', signInAvailable: false, hasToken };
+      const next = { loading: false, user: null, authState: 'error', signInAvailable: false };
       setState(next);
       return next;
     }
@@ -132,7 +128,6 @@ export function SessionProvider({ children }) {
 
   const signOut = useCallback(async () => {
     await call(client => client.signOut());
-    await api('/api/session', { method: 'DELETE' }).catch(() => {});
     setState(previous => ({ ...previous, user: null, authState: 'signed-out' }));
   }, []);
 

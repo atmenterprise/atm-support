@@ -4,7 +4,6 @@ import {
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ApiError } from '@/lib/api';
-import { authHeaders } from '@/lib/auth-client';
 import { formatBytes } from '@/lib/format';
 import { Markdown } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
@@ -20,7 +19,7 @@ export async function uploadFile(file) {
     : typeByExtension[file.name.split('.').pop()?.toLowerCase()] ?? 'application/octet-stream';
   const response = await fetch('/api/attachments', {
     method: 'POST',
-    headers: { ...await authHeaders(), 'Content-Type': type, 'X-Filename': encodeURIComponent(file.name || 'pasted-image.png') },
+    headers: { 'Content-Type': type, 'X-Filename': encodeURIComponent(file.name || 'pasted-image.png') },
     body: file,
   }).catch(() => { throw new ApiError('The upload failed. Check your connection and try again.', 0); });
   const data = await response.json().catch(() => ({}));

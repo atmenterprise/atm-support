@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  BookOpen, ChevronsUpDown, CircleCheck, X, Inbox, LogIn, LogOut, Mail, MessageSquareText, Moon, PanelLeft, Plus, Search, Settings, Sun, UserRoundCog,
+  BookOpen, ChevronsUpDown, CircleCheck, Users, X, Inbox, LogIn, LogOut, Mail, MessageSquareText, Moon, PanelLeft, Plus, Search, Settings, Sun, UserRoundCog,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -188,7 +188,7 @@ function Sidebar({ collapsed, onToggle }) {
   const staff = isStaff(user);
   // Signed out, the sidebar offers only the theme and sign-in, at its foot.
   const items = !user ? [] : [
-    { to: '/assist', label: 'Ask ATM Assist', icon: MessageSquareText, match: /^\/assist/ },
+    canSubmit(user) && { to: '/assist', label: 'Ask ATM Assist', icon: MessageSquareText, match: /^\/assist/ },
     user && { to: '/tickets', label: staff ? 'Ticket views' : 'My requests', icon: Inbox, match: /^\/(tickets|views)/ },
     canSubmit(user) && { to: '/new', label: staff ? 'New ticket' : 'Submit a request', icon: Plus, match: /^\/new/ },
     { to: '/kb', label: 'Knowledge base', icon: BookOpen, match: /^\/kb/ },
@@ -246,6 +246,7 @@ function Sidebar({ collapsed, onToggle }) {
         {user && (
           <>
             <hr className="my-2 border-border" />
+            {user.role === 'admin' && <NavLink to="/admin/users" label="Users" icon={Users} active={/^\/admin\/users/.test(path)} collapsed={collapsed} />}
             <NavLink to="/settings" label="Settings" icon={Settings} active={/^\/settings/.test(path)} collapsed={collapsed} />
           </>
         )}
@@ -265,7 +266,7 @@ function MobileNav() {
   const items = !user ? [
     { to: '/login', label: 'Sign in', icon: LogIn, match: /^\/(login|signup)/ },
   ] : [
-    { to: '/assist', label: 'Get help', icon: MessageSquareText, match: /^\/assist/ },
+    canSubmit(user) && { to: '/assist', label: 'Get help', icon: MessageSquareText, match: /^\/assist/ },
     user && { to: '/tickets', label: 'Requests', icon: Inbox, match: /^\/(tickets|views)/ },
     isStaff(user) && { to: '/new', label: 'New', icon: Plus, match: /^\/new/ },
     { to: '/kb', label: 'Articles', icon: BookOpen, match: /^\/kb/ },
@@ -321,11 +322,11 @@ function TopBar() {
           className="h-8 w-full rounded-md border bg-muted/50 pl-8 pr-3 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
       </form>
-      <Button size="sm" asChild className="max-sm:hidden">
+      {canSubmit(user) && <Button size="sm" asChild className="max-sm:hidden">
         {isStaff(user)
           ? <Link to="/new"><Plus aria-hidden="true" /> New ticket</Link>
           : <Link to="/assist"><MessageSquareText aria-hidden="true" /> Get help</Link>}
-      </Button>
+      </Button>}
       </>)}
     </header>
   );

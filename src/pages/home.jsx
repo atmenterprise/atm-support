@@ -12,6 +12,7 @@ import { Link, navigate } from '@/lib/router';
 import { useSession } from '@/lib/session';
 import { canSubmit, isStaff } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
+import { PaidOnlyNotice } from '@/components/common/paid-only';
 
 const examples = [
   'Koonj archive fails with a checksum error',
@@ -77,6 +78,7 @@ export function HomePage() {
           </h1>
           <p className="mt-3 text-rail-muted">Describe the problem and get a fix, or a ticket drafted for you, in under a minute.</p>
 
+          {user && !canSubmit(user) ? <PaidOnlyNotice className="mx-auto mt-8 max-w-xl text-left text-foreground" /> : (<>
           <form
             onSubmit={event => { event.preventDefault(); ask(question); }}
             className="mx-auto mt-8 flex items-end gap-2 rounded-2xl bg-white p-2 text-left shadow-2xl ring-1 ring-black/5 focus-within:ring-4 focus-within:ring-brand/50"
@@ -103,6 +105,7 @@ export function HomePage() {
               </button>
             ))}
           </div>
+          </>)}
         </div>
       </section>
 
