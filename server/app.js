@@ -56,14 +56,6 @@ export async function createApp({ staticDir } = {}) {
 
   app.get('/api/products', (_req, res) => res.json({ products }));
 
-  app.get('/api/kb', (_req, res) => res.json({ articles: articleIndex }));
-
-  app.get('/api/kb/:slug', (req, res) => {
-    const article = articles.find(item => item.slug === req.params.slug);
-    if (!article) return res.status(404).json({ error: 'Article not found.' });
-    res.json({ article });
-  });
-
   // Everything below can depend on the users that initialization creates.
   app.use('/api', async (_req, _res, next) => {
     await ready();
@@ -72,6 +64,18 @@ export async function createApp({ staticDir } = {}) {
   app.use('/api', attachUser);
   app.use('/api/dev', express.json({ limit: '1kb' }));
   devRoutes(app);
+
+  // The knowledge base is for signed-in users only.
+  const requireReader = (req, res, next) =>
+    req.user ? next() : res.status(401).json({ error: 'Sign in to read the knowledge base.' });
+
+  app.get('/api/kb', requireReader, (_req, res) => res.json({ articles: articleIndex }));
+
+  app.get('/api/kb/:slug', requireReader, (req, res) => {
+    const article = articles.find(item => item.slug === req.params.slug);
+    if (!article) return res.status(404).json({ error: 'Article not found.' });
+    res.json({ article });
+  });
 
   accountRoutes(app, { activeProductIds });
   attachmentRoutes(app, { canAccess });

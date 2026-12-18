@@ -22,7 +22,9 @@ const keywords = text => (text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filte
 
 // Articles that might answer the request before it's sent.
 function useSuggestions(product, text) {
-  const { data } = useApi('/api/kb');
+  // Only signed-in users can read the knowledge base.
+  const { user } = useSession();
+  const { data } = useApi(user ? '/api/kb' : null);
   return useMemo(() => {
     const words = new Set(keywords(text));
     return (data?.articles ?? [])
@@ -241,7 +243,11 @@ function TicketForm() {
 
       <aside className="w-72 shrink-0 overflow-y-auto border-l p-4 max-xl:hidden">
         <h2 className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"><BookOpen className="size-3.5" aria-hidden="true" /> Suggested articles</h2>
-        {suggestions.length === 0 ? (
+        {!user ? (
+          <p className="text-xs text-muted-foreground">
+            <Link to="/login?next=/new" className="font-medium text-foreground underline underline-offset-4">Sign in</Link> to see knowledge base articles that match your request as you type.
+          </p>
+        ) : suggestions.length === 0 ? (
           <p className="text-xs text-muted-foreground">Articles that match your subject and description appear here as you type.</p>
         ) : (
           <>

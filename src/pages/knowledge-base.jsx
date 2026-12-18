@@ -5,12 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { LoadError, Loading } from '@/components/common/load-state';
+import { SignInPrompt } from '@/components/common/sign-in-prompt';
 import { PageHeader } from '@/components/layout/page-header';
 import { ProductIcon } from '@/components/common/product-icon';
 import { useApi } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useProducts } from '@/lib/products';
 import { Link, useSearchParam } from '@/lib/router';
+import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
 const GENERAL = 'general';
@@ -110,8 +112,23 @@ function ArticleList({ articles }) {
   );
 }
 
+// The knowledge base is for signed-in users; the server refuses everyone else too.
+function SignedInOnly({ children }) {
+  const { user, loading } = useSession();
+  if (loading) return <Loading />;
+  if (!user) {
+    return (
+      <SignInPrompt title="Sign in to read the knowledge base">
+        Guides and answers for every Apps That Matter product are available to everyone with an account. Creating one is free.
+      </SignInPrompt>
+    );
+  }
+  return children;
+}
+
 export function KnowledgeBasePage() {
-  const { data, error, loading, reload } = useApi('/api/kb');
+  const { user } = useSession();
+  const { data, error, loading, reload } = useApi(user ? '/api/kb' : null);
 
   return (
     <>
@@ -120,16 +137,19 @@ export function KnowledgeBasePage() {
         title="Knowledge base"
         description="Guides and answers for Apps That Matter products."
       />
-      {loading ? <Loading label="Loading articles…" />
-        : error ? <LoadError error={error} onRetry={reload} />
-          : <ArticleList articles={data.articles} />}
+      <SignedInOnly>
+        {loading ? <Loading label="Loading articles…" />
+          : error ? <LoadError error={error} onRetry={reload} />
+            : data && <ArticleList articles={data.articles} />}
+      </SignedInOnly>
     </>
   );
 }
 
 export function ArticlePage({ slug }) {
   const { byId } = useProducts();
-  const { data, error, loading, reload } = useApi(`/api/kb/${encodeURIComponent(slug)}`);
+  const { user } = useSession();
+  const { data, error, loading, reload } = useApi(user ? `/api/kb/${encodeURIComponent(slug)}` : null);
   const article = data?.article;
   const product = article?.product && byId.get(article.product);
 
@@ -137,10 +157,11 @@ export function ArticlePage({ slug }) {
     <>
       <PageHeader
         crumbs={[{ label: 'Support', to: '/' }, { label: 'Knowledge base', to: '/kb' }, { label: article?.title ?? 'Article' }]}
-        title={article?.title ?? (error ? 'Article not found' : 'Loading…')}
+        title={article?.title ?? (error ? 'Article not found' : user ? 'Loading…' : 'Knowledge base article')}
         description={article?.summary}
       />
-      {loading ? <Loading label="Loading article…" />
+      <SignedInOnly>
+      {loading || !article && !error ? <Loading label="Loading article…" />
         : error ? <LoadError error={error} onRetry={error.status === 404 ? undefined : reload} />
           : (
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -170,6 +191,7 @@ export function ArticlePage({ slug }) {
               </aside>
             </div>
           )}
+      </SignedInOnly>
     </>
   );
 }

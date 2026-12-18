@@ -19,6 +19,14 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       # Neon Auth: lets people sign up and sign in. See README.md.
       NEON_AUTH_URL: ${NEON_AUTH_URL:-}
+      # Email through Gmail SMTP. See README.md.
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      MAIL_FROM: ${MAIL_FROM:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-atmenterprise23@gmail.com}
+      APP_URL: ${APP_URL:-http://localhost:3000}
       # Local development only: treats every request as this user. Never set it on a reachable server.
       DEV_USER_EMAIL: ${DEV_USER_EMAIL:-}
       DEV_USER_ROLE: ${DEV_USER_ROLE:-admin}

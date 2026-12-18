@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Avatar } from '@/components/common/avatar';
 import { DraftPanel } from '@/components/tickets/draft-panel';
+import { ContactOptions } from '@/components/common/contact-options';
 import { MAX_BYTES, uploadFile } from '@/components/common/markdown-editor';
 import { ProductIcon } from '@/components/common/product-icon';
 import { useApi } from '@/lib/api';
@@ -221,14 +222,24 @@ function Composer({ onSend, disabled, value, onChange, inputRef }) {
 }
 
 function ArticlePreview({ slug, onBack }) {
-  const { data, error, loading } = useApi(`/api/kb/${encodeURIComponent(slug)}`);
+  const { user } = useSession();
+  const { data, error, loading } = useApi(user ? `/api/kb/${encodeURIComponent(slug)}` : null);
   const article = data?.article;
   return (
     <div className="grid gap-4">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1 justify-self-start text-xs text-muted-foreground hover:text-foreground">
         <ClipboardList className="size-3.5" aria-hidden="true" /> Back to your ticket
       </button>
-      {loading ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading article…</p>
+      {!user ? (
+        <div className="grid gap-3 rounded-lg border bg-card p-4">
+          <p className="text-sm font-medium">Sign in to read this article</p>
+          <p className="text-[13px] text-muted-foreground">The knowledge base is available to everyone with an account. Creating one is free.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" asChild><Link to="/login?next=/assist">Sign in</Link></Button>
+            <Button size="sm" variant="outline" asChild><Link to="/signup?next=/assist">Create an account</Link></Button>
+          </div>
+        </div>
+      ) : loading ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading article…</p>
         : error ? <p className="text-sm text-destructive">{error.message}</p>
           : (
             <>
@@ -375,6 +386,7 @@ export function AssistPage() {
                   <Button size="sm" onClick={startOver}><RotateCcw aria-hidden="true" /> Start a new conversation</Button>
                 </div>
               )}
+            <ContactOptions variant="inline" className="mt-2.5" />
           </div>
         </div>
       </section>

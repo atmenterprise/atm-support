@@ -1,8 +1,8 @@
 # Apps That Matter Support
 
-A help desk for Apps That Matter products. Customers submit requests and follow the conversation with the support team. Agents work tickets from shared views. Everyone can browse the knowledge base.
+A help desk for Apps That Matter products. Customers submit requests and follow the conversation with the support team. Agents work tickets from shared views. Signed-in users can browse the knowledge base.
 
-- **Help centre** (`/`, `/kb`): ask ATM Assist, browse the knowledge base or fill in a request form, with or without an account.
+- **Help centre** (`/`, `/kb`): ask ATM Assist or fill in a request form, with or without an account, and browse the knowledge base once signed in. ATM Assist can name articles to anyone, but only signed-in users can open them. The home page and ATM Assist also link to the Discord community and the support email address, both set in `src/lib/contact.js`.
 - **ATM Assist** (`/assist`): customers describe the problem in their own words. The assistant suggests knowledge base articles that might fix it, and fills in a ticket draft beside the conversation as it learns the product, version, severity and details. The customer can correct any field, then create the ticket in one step or say the problem is solved. The answers come from your own AI agent if you connect one (see [Connect an AI agent](#connect-an-ai-agent)); otherwise built-in rules answer.
 - **Requests and tickets** (`/new`, `/tickets`, `/tickets/<number>`, sign in at `/login` or create an account at `/signup`): each ticket records the product impacted, product version, type, severity, status, assigned support person and linked GitHub issues or pull requests, along with a conversation.
 - **Conversation**: replies are written in Markdown, with code blocks, and can include images and files. You can upload them with the toolbar, paste them, or drop them in. The support team can also add internal notes that the requester never sees. Each change to a ticket is recorded in its conversation, visible to the support team only.
@@ -54,6 +54,35 @@ The portal reads its content from `data/`, so neither list is hardcoded in the a
   ```
 
 The server validates both at startup and refuses to start if they're malformed. Restart the app after changing them, or redeploy on Vercel. To change them without rebuilding the Docker image, mount a directory with the same layout and set `DATA_DIR` to its path.
+
+## Email notifications
+
+The portal sends email through Gmail SMTP (`server/lib/mailer.js`, messages in `server/lib/emails.js`):
+
+| When | Who gets it |
+| --- | --- |
+| A ticket is created, from the form or ATM Assist | The admin. Replying goes to the requester. |
+| Someone's account is created (their first sign-in with a verified email) | The person (a welcome) and the admin |
+| `npm run users -- <email> --role agent` (or `admin`) gives someone a support role | The person and the admin |
+
+Mail is sent after the response, so it never slows a request down, and a failed send is logged without failing the request. Without `SMTP_USER` and `SMTP_PASS`, nothing is sent.
+
+### Set up Gmail SMTP
+
+1. Turn on 2-Step Verification for the Gmail account that will send the mail.
+2. Create an app password at [Google Account → Security → App passwords](https://myaccount.google.com/apppasswords). Gmail refuses the normal account password over SMTP.
+3. Set these environment variables in Vercel, or in `.env` for Docker:
+
+   | Variable | Meaning |
+   | --- | --- |
+   | `SMTP_USER` | The Gmail address that sends the mail, such as `atmenterprise23@gmail.com`. |
+   | `SMTP_PASS` | The 16-character app password. Keep it secret, and mark it **Sensitive** in Vercel. |
+   | `ADMIN_EMAIL` | Who hears about new tickets and accounts. Default `atmenterprise23@gmail.com`. |
+   | `APP_URL` | The portal's address, for links in the emails. On Vercel it defaults to the production domain. |
+   | `MAIL_FROM` | Optional sender name and address. Default `"ATM Support" <SMTP_USER>`. Gmail only sends from the account itself or its aliases. |
+   | `SMTP_HOST`, `SMTP_PORT` | Optional. Default `smtp.gmail.com` and `465`. |
+
+Gmail allows about 500 messages a day from a personal account. For more, use Google Workspace or another SMTP provider with the same variables.
 
 ## Attachments
 
@@ -120,6 +149,7 @@ The frontend is served from Vercel's CDN and the API runs as one serverless func
    | --- | --- |
    | `DATABASE_URL` | PostgreSQL connection URL, with `sslmode=require`. A Marketplace integration sets it (or `POSTGRES_URL`) for you. |
    | `NEON_AUTH_URL` or `VITE_NEON_AUTH_URL` | Neon Auth's Auth Base URL, so people can sign up and sign in. See [Set up Neon Auth](#set-up-neon-auth). |
+   | `SMTP_USER`, `SMTP_PASS` | Gmail address and app password for email notifications. See [Set up Gmail SMTP](#set-up-gmail-smtp). |
    | `CRON_SECRET` | A random string, such as the output of `openssl rand -hex 24`. Vercel sends it with the daily cleanup job; without it, the job's endpoint is off. |
    | `AGENT_URL`, `AGENT_TOKEN`, `AGENT_TIMEOUT_MS` | Optional, see [Connect an AI agent](#connect-an-ai-agent). Keep the timeout under 30 seconds, the function's time limit. |
 

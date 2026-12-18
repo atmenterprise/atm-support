@@ -3,7 +3,9 @@ import { db } from '../db/index.js';
 import { botUserId, isStaff, requireStaff, requireUser, STAFF_ROLES } from '../lib/auth.js';
 import { attachmentIds, bindAttachments } from './attachments.js';
 import { triageNote, welcomeReply } from '../assist/replies.js';
+import { ticketCreatedEmail } from '../lib/emails.js';
 import { check } from '../lib/errors.js';
+import { sendInBackground } from '../lib/mailer.js';
 
 export const STATUSES = { new: 'New', open: 'Open', pending: 'Pending', on_hold: 'On-hold', solved: 'Solved', closed: 'Closed' };
 export const SEVERITIES = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' };
@@ -235,6 +237,16 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
       for (const note of notes) await addComment(client, reference, botUserId, 'note', note);
       return { number, created: true };
     });
+
+    // Tell the admin about each new ticket, once: a retried request doesn't send again.
+    if (result?.created) {
+      sendInBackground(ticketCreatedEmail({
+        number: result.number, summary, description, email,
+        productName: productName(body.product), version: productVersion,
+        typeLabel: TYPES[type], severityLabel: SEVERITIES[severity],
+        source: welcome ? 'ATM Assist conversation' : staff ? `Logged by ${displayName(user)}` : user ? 'Request form (signed in)' : 'Request form',
+      }));
+    }
     return result;
   }
 

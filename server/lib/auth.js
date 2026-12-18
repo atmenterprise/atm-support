@@ -1,4 +1,6 @@
 import { db } from '../db/index.js';
+import { newAccountEmail, welcomeEmail } from './emails.js';
+import { sendInBackground } from './mailer.js';
 import { authUrl, verifyAuthToken } from './neon-auth.js';
 
 /*
@@ -111,8 +113,14 @@ async function linkedUser(identity) {
        RETURNING ${userColumns}`,
       [identity.email, identity.name, identity.authId],
     );
-    if (!inserted.rows[0]) console.warn('A Neon Auth user signed in with an email that is linked to another account.');
-    return inserted.rows[0] ?? null;
+    const created = inserted.rows[0];
+    if (!created) {
+      console.warn('A Neon Auth user signed in with an email that is linked to another account.');
+      return null;
+    }
+    // This runs once per person: their first signed-in request with a verified email.
+    sendInBackground(welcomeEmail(created), newAccountEmail(created));
+    return created;
   } catch (error) {
     // Two first requests at once: the other one linked the user.
     if (error.code !== '23505') throw error;

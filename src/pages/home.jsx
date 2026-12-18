@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUp, ArrowUpRight, BookOpen, ClipboardList, Inbox, Lightbulb, MessageSquareText, Ticket } from 'lucide-react';
 import { PageColumn } from '@/components/layout/app-shell';
+import { ContactOptions } from '@/components/common/contact-options';
 import { Loading } from '@/components/common/load-state';
 import { ProductIcon } from '@/components/common/product-icon';
 import { StatusBadge } from '@/components/tickets/ticket-badges';
@@ -68,7 +69,7 @@ export function HomePage() {
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-brand/10 blur-3xl" />
         <div className="relative mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-rail-muted">
-            <img src="/atm-support-icon.svg" alt="" className="size-4" /> ATM Assist is here to help
+            <img src="/atm-support-agent.svg" alt="" className="size-4" /> ATM Assist is here to help
           </span>
           <h1 className="mt-5 text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
             {name ? `Hi ${name}, what can we help with?` : 'What can we help with?'}
@@ -121,7 +122,7 @@ export function HomePage() {
 
         <div className="mt-10 grid gap-4 sm:grid-cols-3">
           {[
-            { to: '/kb', icon: BookOpen, title: 'Browse the knowledge base', text: 'Guides and answers for every product.' },
+            { to: '/kb', icon: BookOpen, title: 'Browse the knowledge base', text: user ? 'Guides and answers for every product.' : 'Guides and answers for every product. Sign in to read them.' },
             { to: '/new', icon: ClipboardList, title: 'Prefer a form?', text: 'Fill in every detail of your request yourself.' },
             user
               ? { to: '/tickets', icon: Inbox, title: 'My requests', text: 'Follow conversations with the support team.' }
@@ -134,6 +135,8 @@ export function HomePage() {
             </Link>
           ))}
         </div>
+
+        <ContactOptions className="mt-12" />
 
         {active.length > 0 && (
           <section className="mt-12">

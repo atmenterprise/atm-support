@@ -12,7 +12,9 @@ import { useSession } from '@/lib/session';
 import { isStaff } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 
-export const SUPPORT_EMAIL = 'atmenterprise23@gmail.com';
+import { SUPPORT_EMAIL } from '@/lib/contact';
+
+export { SUPPORT_EMAIL };
 
 const roleLabels = { customer: 'Customer', agent: 'Support agent', admin: 'Administrator' };
 
@@ -130,7 +132,7 @@ function Rail() {
   return (
     <nav aria-label="Main" className="flex w-16 shrink-0 flex-col items-center gap-1 bg-rail py-3 max-md:hidden">
       <Link to="/" className="mb-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand" aria-label="ATM Support home">
-        <img src="/atm-support-icon.svg" alt="" className="size-9" />
+        <img src="/atm-support-agent.svg" alt="" className="size-9" />
       </Link>
       {items.map(item => <RailLink key={item.to} {...item} active={item.match.test(path)} />)}
       <div className="mt-auto flex flex-col items-center gap-2">
@@ -182,7 +184,7 @@ function TopBar() {
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 border-b bg-background px-4">
       <Link to="/" className="flex items-center gap-2 md:hidden">
-        <img src="/atm-support-icon.svg" alt="" className="size-7" />
+        <img src="/atm-support-agent.svg" alt="" className="size-7" />
       </Link>
       <span className="hidden text-sm font-semibold md:inline">Apps That Matter <span className="font-normal text-muted-foreground">Support</span></span>
       <form role="search" onSubmit={search} className="relative ml-auto w-full max-w-xs">
