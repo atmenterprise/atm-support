@@ -8,7 +8,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
 ));
 
-const roleNames = { customer: 'customer', agent: 'support agent', admin: 'administrator' };
+const roleNames = { customer: 'customer', paid: 'paid customer', agent: 'support agent', admin: 'administrator' };
 
 // A plain layout that reads well in every mail client.
 function layout({ heading, paragraphs = [], rows = [], quote, button }) {
@@ -76,7 +76,9 @@ export function welcomeEmail(user) {
         'Your Apps That Matter Support account is ready.',
         staff
           ? `You have ${roleNames[user.role]} access, so you can work tickets from the support team’s views.`
-          : 'You can now follow the progress of your requests, reply to the support team and read the knowledge base. Requests you sent earlier from this email address appear in your account too.',
+          : user.role === 'paid'
+            ? 'You can now raise tickets, follow their progress, reply to the support team and read the knowledge base. Requests you sent earlier from this email address appear in your account too.'
+            : 'You can read the knowledge base and follow requests you sent earlier from this email address. Raising new tickets is for paid customers: contact the support team to upgrade your account.',
       ],
       button: { href: `${APP_URL}${staff ? '/tickets' : '/'}`, label: staff ? 'Open ticket views' : 'Go to Support' },
     }),
@@ -95,7 +97,10 @@ export function newAccountEmail(user) {
         ['Email', user.email],
         ['Role', roleNames[user.role] ?? user.role],
       ],
-      paragraphs: ['To give them a support role, run: npm run users -- ' + user.email + ' --role agent'],
+      paragraphs: [
+        'If they are a paying customer, let them raise tickets with: npm run users -- ' + user.email + ' --role paid',
+        'To give them a support role instead, run: npm run users -- ' + user.email + ' --role agent',
+      ],
     }),
   };
 }

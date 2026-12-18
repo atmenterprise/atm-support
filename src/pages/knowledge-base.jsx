@@ -13,6 +13,7 @@ import { formatDate } from '@/lib/format';
 import { useProducts } from '@/lib/products';
 import { Link, useSearchParam } from '@/lib/router';
 import { useSession } from '@/lib/session';
+import { canSubmit } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 
 const GENERAL = 'general';
@@ -40,6 +41,7 @@ function ProductFilter({ options, value, onChange }) {
 
 function ArticleList({ articles }) {
   const { byId } = useProducts();
+  const { user } = useSession();
   const initialQuery = useSearchParam('q');
   const [query, setQuery] = useState(initialQuery);
   const [product, setProduct] = useState('all');
@@ -76,7 +78,7 @@ function ArticleList({ articles }) {
         <Card>
           <CardContent className="grid justify-items-center gap-3 py-12 text-center">
             <p className="text-sm text-muted-foreground">No articles match your search.</p>
-            <Button variant="outline" size="sm" asChild><Link to="/new"><SquarePen aria-hidden="true" /> Submit a request instead</Link></Button>
+            {canSubmit(user) && <Button variant="outline" size="sm" asChild><Link to="/new"><SquarePen aria-hidden="true" /> Submit a request instead</Link></Button>}
           </CardContent>
         </Card>
       ) : (
@@ -181,13 +183,13 @@ export function ArticlePage({ slug }) {
                     </Button>
                   </CardContent>
                 </Card>
-                <Card>
+                {canSubmit(user) && <Card>
                   <CardContent className="grid gap-3 pt-6">
                     <p className="text-sm font-medium">Still stuck?</p>
                     <p className="text-sm text-muted-foreground">Report the problem and we’ll look into it.</p>
                     <Button size="sm" asChild><Link to="/new"><SquarePen aria-hidden="true" /> Submit a request</Link></Button>
                   </CardContent>
-                </Card>
+                </Card>}
               </aside>
             </div>
           )}

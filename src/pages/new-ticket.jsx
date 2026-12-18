@@ -15,7 +15,8 @@ import { api, useApi } from '@/lib/api';
 import { useProducts } from '@/lib/products';
 import { Link, navigate } from '@/lib/router';
 import { useSession } from '@/lib/session';
-import { isStaff } from '@/lib/tickets';
+import { canSubmit, isStaff } from '@/lib/tickets';
+import { PaidOnlyNotice } from '@/components/common/paid-only';
 
 const stopWords = new Set('the and for with not but this that from have has was are can how what when why your you our its into after before'.split(' '));
 const keywords = text => (text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter(word => !stopWords.has(word));
@@ -270,9 +271,10 @@ function TicketForm() {
 }
 
 export function NewTicketPage() {
-  const { loading: sessionLoading } = useSession();
+  const { user, loading: sessionLoading } = useSession();
   const { loading, error, reload } = useProducts();
   if (sessionLoading || loading) return <PageColumn><Loading /></PageColumn>;
+  if (!canSubmit(user)) return <PageColumn className="max-w-2xl pt-8"><PaidOnlyNotice /></PageColumn>;
   if (error) return <PageColumn className="pt-8"><LoadError error={error} onRetry={reload} /></PageColumn>;
   return <TicketForm />;
 }

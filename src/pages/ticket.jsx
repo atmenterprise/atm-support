@@ -22,7 +22,7 @@ import { Markdown } from '@/lib/markdown';
 import { useProducts } from '@/lib/products';
 import { Link } from '@/lib/router';
 import { useSession } from '@/lib/session';
-import { STATUSES, TYPES, isStaff } from '@/lib/tickets';
+import { STATUSES, TYPES, canSubmit, isStaff } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 
 const roleBadges = {
@@ -107,6 +107,7 @@ function Event({ entry }) {
 }
 
 function Composer({ ticket, staff, onPosted }) {
+  const { user } = useSession();
   const [kind, setKind] = useState('reply');
   const [body, setBody] = useState('');
   const [files, setFiles] = useState([]);
@@ -120,7 +121,8 @@ function Composer({ ticket, staff, onPosted }) {
   if (!staff && ticket.status === 'closed') {
     return (
       <div className="border-t bg-muted/40 px-6 py-4 text-sm text-muted-foreground">
-        This request is closed. <Link to="/new" className="font-medium text-foreground underline underline-offset-4">Submit a new request</Link> and mention #{ticket.number}.
+        This request is closed.{' '}
+        {canSubmit(user) && <><Link to="/new" className="font-medium text-foreground underline underline-offset-4">Submit a new request</Link> and mention #{ticket.number}.</>}
       </div>
     );
   }

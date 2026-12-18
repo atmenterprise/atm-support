@@ -13,7 +13,7 @@ import { formatDateTime, formatRelative } from '@/lib/format';
 import { useProducts } from '@/lib/products';
 import { Link, navigate } from '@/lib/router';
 import { useSession } from '@/lib/session';
-import { SEVERITIES, STATUSES, isStaff, viewsFor } from '@/lib/tickets';
+import { SEVERITIES, STATUSES, canSubmit, isStaff, viewsFor } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 
 const severityRank = Object.fromEntries(Object.keys(SEVERITIES).map((key, index) => [key, index]));
@@ -178,7 +178,7 @@ function Workspace({ view: viewId }) {
                   <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground"><Inbox className="size-5" aria-hidden="true" /></span>
                   <p className="font-medium">{terms.length ? 'No tickets match your filter' : 'No tickets in this view'}</p>
                   <p className="text-sm text-muted-foreground">{staff ? 'Nice work.' : 'Requests you submit while signed in appear here.'}</p>
-                  {!staff && <Button asChild size="sm"><Link to="/new"><Plus aria-hidden="true" /> Submit a request</Link></Button>}
+                  {!staff && canSubmit(user) && <Button asChild size="sm"><Link to="/new"><Plus aria-hidden="true" /> Submit a request</Link></Button>}
                 </div>
               ) : <TicketTable tickets={shown} staff={staff} />}
         </div>

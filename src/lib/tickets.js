@@ -23,6 +23,8 @@ export const TYPES = {
 };
 
 export const isStaff = user => user?.role === 'agent' || user?.role === 'admin';
+// Only paying customers and the support team raise tickets. Keep in step with server/lib/auth.js.
+export const canSubmit = user => isStaff(user) || user?.role === 'paid';
 const unsolved = ticket => !['solved', 'closed'].includes(ticket.status);
 
 export function viewsFor(user) {

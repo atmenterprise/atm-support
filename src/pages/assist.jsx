@@ -18,6 +18,7 @@ import { Markdown } from '@/lib/markdown';
 import { useProducts } from '@/lib/products';
 import { Link, navigate, useSearchParam } from '@/lib/router';
 import { useSession } from '@/lib/session';
+import { canSubmit } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 
 const starters = [
@@ -334,7 +335,7 @@ export function AssistPage() {
             {session && (
               <Button variant="ghost" size="sm" onClick={startOver}><RotateCcw aria-hidden="true" /> <span className="max-sm:hidden">New conversation</span></Button>
             )}
-            <Button variant="ghost" size="sm" asChild className="max-sm:hidden"><Link to="/new"><ClipboardList aria-hidden="true" /> Use the form</Link></Button>
+            {canSubmit(user) && <Button variant="ghost" size="sm" asChild className="max-sm:hidden"><Link to="/new"><ClipboardList aria-hidden="true" /> Use the form</Link></Button>}
           </div>
         </header>
 

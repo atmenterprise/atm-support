@@ -4,9 +4,10 @@ import { mailEnabled, sendMail } from '../lib/mailer.js';
 
 // npm run users                                   list users
 // npm run users -- <email> --role agent [--name "Ada Lovelace"]   add a user or change their role
+// npm run users -- <email> --role paid                            let a paying customer raise tickets
 //
 // Giving someone a support role (agent or admin) emails them and the admin, when SMTP is set up.
-const roles = ['customer', 'agent', 'admin'];
+const roles = ['customer', 'paid', 'agent', 'admin'];
 const staffRoles = new Set(['agent', 'admin']);
 const [email, ...rest] = process.argv.slice(2);
 const option = name => {

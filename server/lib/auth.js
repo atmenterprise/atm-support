@@ -23,6 +23,9 @@ const DEV_COOKIE = 'atm_dev_user';
 export const signInAvailable = Boolean(authUrl) && !devMode;
 export const STAFF_ROLES = new Set(['agent', 'admin']);
 export const isStaff = user => Boolean(user && STAFF_ROLES.has(user.role));
+// The support portal is for paying customers: only they and the support team raise tickets.
+export const SUBMIT_ROLES = new Set(['paid', 'agent', 'admin']);
+export const canSubmit = user => Boolean(user && SUBMIT_ROLES.has(user.role));
 
 export const BOT = { email: 'assist@bot.support.invalid', name: 'ATM Assist' };
 export let botUserId = null;
@@ -138,9 +141,10 @@ async function devUser(req) {
 }
 
 /*
- * Sets req.user, and req.authState: 'signed-in', 'signed-out', or 'unverified' for a
- * valid token whose email isn't verified yet. Tickets are matched to people by email,
- * so an unverified address never counts as signed in.
+ * Sets req.user, and req.authState: 'signed-in', 'signed-out', 'unverified' for a
+ * valid token whose email isn't verified yet, 'invalid' for a token that doesn't
+ * verify, or 'conflict' when its email is linked to a different Neon user. Tickets
+ * are matched to people by email, so an unverified address never counts as signed in.
  */
 export async function attachUser(req, res, next) {
   if (devMode) {
@@ -156,7 +160,10 @@ export async function attachUser(req, res, next) {
   const identity = await verifyAuthToken(bearer ?? cookieToken);
 
   req.user = identity?.emailVerified ? await linkedUser(identity) : null;
-  req.authState = req.user ? 'signed-in' : identity && !identity.emailVerified ? 'unverified' : 'signed-out';
+  // 'invalid': a token was sent but didn't verify. 'conflict': its email belongs to another sign-in account.
+  req.authState = req.user ? 'signed-in'
+    : identity ? (identity.emailVerified ? 'conflict' : 'unverified')
+    : bearer ? 'invalid' : 'signed-out';
 
   if (bearer && req.user && readCookie(req, AUTH_COOKIE) !== bearer) {
     res.cookie(AUTH_COOKIE, bearer, { ...authCookieOptions(req), maxAge: Math.max(identity.expiresAt - Date.now(), 0) });
@@ -166,6 +173,12 @@ export async function attachUser(req, res, next) {
 
 export function requireUser(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Sign in to continue.' });
+  next();
+}
+
+export function requireSubmitter(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Sign in to raise a ticket.' });
+  if (!canSubmit(req.user)) return res.status(403).json({ error: 'Raising tickets is for paid customers. Contact the support team to upgrade your account.' });
   next();
 }
 

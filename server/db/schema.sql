@@ -8,9 +8,12 @@ CREATE TABLE IF NOT EXISTS users (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (lower(email));
--- customer: raises tickets. agent, admin: the support team. bot: automated replies.
+-- customer: signed up, can't raise tickets. paid: a paying customer, raises tickets.
+-- agent, admin: the support team. bot: automated replies.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'customer'
     CHECK (role IN ('customer', 'agent', 'admin', 'bot'));
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('customer', 'paid', 'agent', 'admin', 'bot'));
 -- The user's id in Neon Auth (the token's sub claim). Set at their first signed-in request.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_id text;
 CREATE UNIQUE INDEX IF NOT EXISTS users_auth_id_key ON users (auth_id);

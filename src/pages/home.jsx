@@ -10,7 +10,7 @@ import { formatRelative } from '@/lib/format';
 import { useProducts } from '@/lib/products';
 import { Link, navigate } from '@/lib/router';
 import { useSession } from '@/lib/session';
-import { isStaff } from '@/lib/tickets';
+import { canSubmit, isStaff } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 
 const examples = [
@@ -124,12 +124,12 @@ export function HomePage() {
         <div className={cn('mt-10 grid gap-4', user ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
           {(user ? [
             { to: '/kb', icon: BookOpen, title: 'Browse the knowledge base', text: 'Guides and answers for every product.' },
-            { to: '/new', icon: ClipboardList, title: 'Prefer a form?', text: 'Fill in every detail of your request yourself.' },
+            canSubmit(user) && { to: '/new', icon: ClipboardList, title: 'Prefer a form?', text: 'Fill in every detail of your request yourself.' },
             { to: '/tickets', icon: Inbox, title: 'My requests', text: 'Follow conversations with the support team.' },
           ] : [
             { to: '/login', icon: LogIn, title: 'Sign in', text: 'Ask ATM Assist, raise requests and follow them with the support team.' },
             { to: '/signup', icon: UserPlus, title: 'Create an account', text: 'Use the email address you report issues with, so earlier requests appear too.' },
-          ]).map(({ to, icon: Icon, title, text }) => (
+          ]).filter(Boolean).map(({ to, icon: Icon, title, text }) => (
             <Link key={to} to={to} className="group grid content-start gap-2 rounded-xl border bg-card p-5 shadow-xs outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
               <span className="font-semibold">{title}</span>

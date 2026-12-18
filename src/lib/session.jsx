@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
-import { authClient } from './auth-client.js';
+import { authClient, authToken } from './auth-client.js';
 
 /*
  * Who is signed in. Accounts live in Neon Auth: this provider signs people up, in
@@ -47,9 +47,19 @@ async function call(request) {
   return data;
 }
 
-// Neon accepted the credentials but the support API doesn't see a session, for example
-// when the browser blocks the sign-in service's cookie. Say so instead of doing nothing.
-const noSession = () => new Error('You’re signed in, but we couldn’t start your session. Allow cookies for this site, then reload the page and try again.');
+// Neon accepted the credentials but the support API doesn't see a session. Say why instead of doing nothing.
+function noSession({ authState, hasToken }) {
+  if (authState === 'error') {
+    return new Error('Your password was accepted, but the support service didn’t answer. Please try again in a minute.');
+  }
+  if (!hasToken) {
+    return new Error('Your password was accepted, but your browser didn’t keep the sign-in. Allow cookies for this site (or turn off third-party cookie blocking), then reload and try again.');
+  }
+  if (authState === 'conflict') {
+    return new Error('This email address is already linked to a different sign-in account. Contact the support team to fix it.');
+  }
+  return new Error('Your password was accepted, but the support service couldn’t confirm your sign-in. Please try again in a minute, or contact the support team.');
+}
 
 export function SessionProvider({ children }) {
   const [state, setState] = useState({ loading: true, user: null, authState: 'signed-out', signInAvailable: false });
@@ -57,15 +67,18 @@ export function SessionProvider({ children }) {
   const [flash, setFlash] = useState('');
 
   const refresh = useCallback(async () => {
+    // Whether the browser has a sign-in token to send, to tell a blocked cookie from a refused token.
+    const hasToken = Boolean(await authToken());
     try {
       const { user, authState = 'signed-out', signInAvailable } = await api('/api/session');
       // The address waiting for its code, from Neon's session, so the code step survives a reload.
       const authEmail = authState === 'unverified' ? (await authClient?.getSession())?.data?.user?.email ?? '' : '';
-      const next = { loading: false, user, authState, authEmail, signInAvailable };
+      const next = { loading: false, user, authState, authEmail, signInAvailable, hasToken };
       setState(next);
       return next;
     } catch {
-      const next = { loading: false, user: null, authState: 'signed-out', signInAvailable: false };
+      // 'error' only explains a failed sign-in; nothing else treats it as signed in.
+      const next = { loading: false, user: null, authState: 'error', signInAvailable: false, hasToken };
       setState(next);
       return next;
     }
@@ -86,7 +99,7 @@ export function SessionProvider({ children }) {
     }
     const next = await refresh();
     if (next.user) return { needsVerification: false, user: next.user };
-    if (next.authState !== 'unverified') throw noSession();
+    if (next.authState !== 'unverified') throw noSession(next);
     await sendVerificationCode(email);
     return { needsVerification: true };
   }, [refresh, sendVerificationCode]);
@@ -97,7 +110,7 @@ export function SessionProvider({ children }) {
     if (!data?.token) return { needsVerification: true };
     const next = await refresh();
     if (next.user) return { needsVerification: false, user: next.user };
-    if (next.authState !== 'unverified') throw noSession();
+    if (next.authState !== 'unverified') throw noSession(next);
     await sendVerificationCode(email);
     return { needsVerification: true };
   }, [refresh, sendVerificationCode]);
@@ -107,7 +120,7 @@ export function SessionProvider({ children }) {
     await call(client => client.emailOtp.verifyEmail({ email, otp }));
     if (password) await call(client => client.signIn.email({ email, password }));
     const next = await refresh();
-    if (password && !next.user) throw noSession();
+    if (password && !next.user) throw noSession(next);
     return next;
   }, [refresh]);
 

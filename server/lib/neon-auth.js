@@ -34,7 +34,10 @@ export async function verifyAuthToken(token) {
     };
   } catch (error) {
     // Expired and malformed tokens are routine; an unreachable key set is not.
-    if (!['ERR_JWT_EXPIRED', 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED', 'ERR_JWT_CLAIM_VALIDATION_FAILED', 'ERR_JWS_INVALID', 'ERR_JWT_INVALID'].includes(error.code)) {
+    // A wrong issuer or audience means NEON_AUTH_URL doesn't match the project that issued the token.
+    if (error.code === 'ERR_JWT_CLAIM_VALIDATION_FAILED' && ['iss', 'aud'].includes(error.claim)) {
+      console.error(`A sign-in token's "${error.claim}" claim doesn't match ${origin}: check NEON_AUTH_URL.`);
+    } else if (!['ERR_JWT_EXPIRED', 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED', 'ERR_JWT_CLAIM_VALIDATION_FAILED', 'ERR_JWS_INVALID', 'ERR_JWT_INVALID'].includes(error.code)) {
       console.error('Could not verify a sign-in token:', error.code ?? error.message);
     }
     return null;

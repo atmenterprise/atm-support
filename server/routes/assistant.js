@@ -4,11 +4,13 @@ import { db } from '../db/index.js';
 import { agentName, cleanDraftPatch, respond } from '../assist/agent.js';
 import { attachmentIds } from './attachments.js';
 import { check } from '../lib/errors.js';
+import { requireSubmitter } from '../lib/auth.js';
 
 /*
  * ATM Assist conversations. A customer describes the problem; the agent suggests
  * articles and fills in a ticket draft; the customer either marks it solved or
- * creates the ticket. Guests can use it too: the session id is their key to it.
+ * creates the ticket. Guests can chat too (the session id is their key to it), but
+ * only paid customers and the support team can turn a conversation into a ticket.
  */
 const MAX_MESSAGES = 60;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -147,7 +149,7 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
     res.json({ session: sessionJson(next) });
   });
 
-  app.post('/api/assistant/sessions/:id/ticket', sessionParam, express.json({ limit: '64kb' }), async (req, res) => {
+  app.post('/api/assistant/sessions/:id/ticket', requireSubmitter, sessionParam, express.json({ limit: '64kb' }), async (req, res) => {
     const row = req.chat;
     check(row.outcome !== 'resolved', 'This conversation was marked as solved. Start a new one to raise a ticket.');
     const draft = applyEdits(row.draft, req.body?.draft);

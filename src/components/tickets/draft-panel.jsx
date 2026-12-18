@@ -8,6 +8,8 @@ import { formatBytes } from '@/lib/format';
 import { useProducts } from '@/lib/products';
 import { Link } from '@/lib/router';
 import { useSession } from '@/lib/session';
+import { canSubmit } from '@/lib/tickets';
+import { PaidOnlyNotice } from '@/components/common/paid-only';
 import { cn } from '@/lib/utils';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -175,9 +177,11 @@ export function DraftPanel({ assistant, onClose }) {
         {missing.length > 0 && (
           <p className="text-xs text-muted-foreground">Still needed: {missing.map(([, label]) => label.toLowerCase()).join(', ')}.</p>
         )}
-        <Button onClick={create} disabled={!canCreate || pending === 'ticket'}>
-          {pending === 'ticket' ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />} Create ticket
-        </Button>
+        {canSubmit(user) ? (
+          <Button onClick={create} disabled={!canCreate || pending === 'ticket'}>
+            {pending === 'ticket' ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />} Create ticket
+          </Button>
+        ) : <PaidOnlyNotice className="p-4" />}
         <Button variant="outline" onClick={resolve} disabled={Boolean(pending)}>
           <ThumbsUp aria-hidden="true" /> It’s solved, no ticket needed
         </Button>

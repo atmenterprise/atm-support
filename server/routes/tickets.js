@@ -1,6 +1,6 @@
 import express from 'express';
 import { db } from '../db/index.js';
-import { botUserId, isStaff, requireStaff, requireUser, STAFF_ROLES } from '../lib/auth.js';
+import { botUserId, isStaff, requireStaff, requireSubmitter, requireUser, STAFF_ROLES } from '../lib/auth.js';
 import { attachmentIds, bindAttachments } from './attachments.js';
 import { triageNote, welcomeReply } from '../assist/replies.js';
 import { ticketCreatedEmail } from '../lib/emails.js';
@@ -250,7 +250,7 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
     return result;
   }
 
-  app.post('/api/tickets', express.json({ limit: '128kb' }), async (req, res) => {
+  app.post('/api/tickets', requireSubmitter, express.json({ limit: '128kb' }), async (req, res) => {
     if (!req.is('application/json')) return res.status(415).json({ error: 'Submit your request as JSON.' });
     const result = await createTicket(req.body ?? {}, req.user);
     if (!result) return res.status(409).json({ error: 'This reference is already in use. Reload the page before trying again.' });

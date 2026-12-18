@@ -11,14 +11,14 @@ import { Avatar } from '@/components/common/avatar';
 import { api, useApi } from '@/lib/api';
 import { Link, navigate, usePath } from '@/lib/router';
 import { useSession } from '@/lib/session';
-import { isStaff } from '@/lib/tickets';
+import { canSubmit, isStaff } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 
 import { SUPPORT_EMAIL } from '@/lib/contact';
 
 export { SUPPORT_EMAIL };
 
-const roleLabels = { customer: 'Customer', agent: 'Support agent', admin: 'Administrator' };
+const roleLabels = { customer: 'Customer', paid: 'Paid customer', agent: 'Support agent', admin: 'Administrator' };
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const shortcutLabel = isMac ? '⌘B' : 'Ctrl+B';
@@ -190,7 +190,7 @@ function Sidebar({ collapsed, onToggle }) {
   const items = !user ? [] : [
     { to: '/assist', label: 'Ask ATM Assist', icon: MessageSquareText, match: /^\/assist/ },
     user && { to: '/tickets', label: staff ? 'Ticket views' : 'My requests', icon: Inbox, match: /^\/(tickets|views)/ },
-    { to: '/new', label: staff ? 'New ticket' : 'Submit a request', icon: Plus, match: /^\/new/ },
+    canSubmit(user) && { to: '/new', label: staff ? 'New ticket' : 'Submit a request', icon: Plus, match: /^\/new/ },
     { to: '/kb', label: 'Knowledge base', icon: BookOpen, match: /^\/kb/ },
   ].filter(Boolean);
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
