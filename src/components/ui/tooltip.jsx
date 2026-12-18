@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils';
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 
-export function Tooltip({ content, side = 'right', children }) {
+export function Tooltip({ content, side = 'right', disabled = false, children }) {
+  if (disabled) return children;
   return (
     <TooltipPrimitive.Root>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>

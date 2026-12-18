@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Inbox, LogIn, LogOut, Mail, MessageSquareText, Moon, Plus, Search, Settings, Sun, UserRoundCog } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  BookOpen, ChevronsUpDown, Inbox, LogIn, LogOut, Mail, MessageSquareText, Moon, PanelLeft, Plus, Search, Settings, Sun, UserRoundCog,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -18,25 +20,33 @@ export { SUPPORT_EMAIL };
 
 const roleLabels = { customer: 'Customer', agent: 'Support agent', admin: 'Administrator' };
 
-function RailLink({ to, label, icon: Icon, active }) {
-  return (
-    <Tooltip content={label}>
-      <Link
-        to={to}
-        aria-label={label}
-        aria-current={active ? 'page' : undefined}
-        className={cn(
-          'relative grid size-10 place-items-center rounded-lg text-rail-muted outline-none transition-colors hover:bg-white/10 hover:text-rail-foreground focus-visible:ring-2 focus-visible:ring-brand',
-          active && 'bg-white/10 text-rail-foreground before:absolute before:-left-3 before:h-6 before:w-1 before:rounded-r before:bg-brand',
-        )}
-      >
-        <Icon className="size-5" aria-hidden="true" />
-      </Link>
-    </Tooltip>
-  );
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const shortcutLabel = isMac ? '⌘B' : 'Ctrl+B';
+
+// Sidebar state is remembered per browser, like the theme.
+function useSidebarCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('sidebar') === 'collapsed'; } catch { return false; }
+  });
+  const toggle = useCallback(() => setCollapsed(previous => {
+    try { localStorage.setItem('sidebar', previous ? 'expanded' : 'collapsed'); } catch { /* storage unavailable */ }
+    return !previous;
+  }), []);
+  useEffect(() => {
+    // Ctrl/⌘ + B toggles the sidebar, as in most editors; ignored while typing.
+    function onKey(event) {
+      if (event.key.toLowerCase() !== 'b' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      toggle();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggle]);
+  return [collapsed, toggle];
 }
 
-function ThemeButton() {
+function useDarkTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   function toggle() {
     const next = !dark;
@@ -44,15 +54,36 @@ function ThemeButton() {
     try { localStorage.setItem('theme', next ? 'dark' : 'light'); } catch { /* storage unavailable */ }
     setDark(next);
   }
+  return [dark, toggle];
+}
+
+const navItemClass = 'group flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground';
+
+function NavLink({ to, label, icon: Icon, active, collapsed }) {
   return (
-    <Tooltip content={dark ? 'Light theme' : 'Dark theme'}>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-        className="grid size-10 place-items-center rounded-lg text-rail-muted outline-none transition-colors hover:bg-white/10 hover:text-rail-foreground focus-visible:ring-2 focus-visible:ring-brand"
+    <Tooltip content={label} disabled={!collapsed}>
+      <Link
+        to={to}
+        aria-label={collapsed ? label : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={cn(navItemClass, collapsed && 'justify-center px-0')}
       >
-        {dark ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />}
+        <Icon className="size-4 shrink-0 opacity-80 group-aria-[current=page]:opacity-100" aria-hidden="true" />
+        {!collapsed && <span className="truncate">{label}</span>}
+      </Link>
+    </Tooltip>
+  );
+}
+
+function ThemeButton({ collapsed }) {
+  const [dark, toggle] = useDarkTheme();
+  const label = dark ? 'Light theme' : 'Dark theme';
+  const Icon = dark ? Sun : Moon;
+  return (
+    <Tooltip content={label} disabled={!collapsed}>
+      <button type="button" onClick={toggle} aria-label={collapsed ? label : undefined} className={cn(navItemClass, collapsed && 'justify-center px-0')}>
+        <Icon className="size-4 shrink-0 opacity-80" aria-hidden="true" />
+        {!collapsed && <span className="truncate">{label}</span>}
       </button>
     </Tooltip>
   );
@@ -84,33 +115,66 @@ function DevUserSwitcher({ current }) {
   );
 }
 
-function AccountMenu() {
+function AccountMenu({ collapsed }) {
   const { user, loading, signInAvailable, signOut } = useSession();
-  if (loading) return <span className="size-9" aria-hidden="true" />;
+  const [dark, toggleTheme] = useDarkTheme();
+  const path = usePath();
+  if (loading) return <span className="block h-11" aria-hidden="true" />;
 
   if (!user) {
-    return <RailLink to="/login" label="Sign in" icon={LogIn} />;
+    return (
+      <div className="grid gap-0.5">
+        <ThemeButton collapsed={collapsed} />
+        <NavLink to="/login" label="Sign in" icon={LogIn} active={path.startsWith('/login')} collapsed={collapsed} />
+      </div>
+    );
   }
 
   const name = user.displayName || user.email;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Account menu" className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand">
-        <Avatar name={name} className="size-9" />
+      <DropdownMenuTrigger
+        aria-label="Account menu"
+        title={collapsed ? name : undefined}
+        className={cn(
+          'flex h-11 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-[13px] font-medium outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring/60 data-[state=open]:bg-sidebar-accent',
+          collapsed && 'mx-auto size-9 justify-center px-0',
+        )}
+      >
+        <Avatar name={name} className="size-7" />
+        {!collapsed && (
+          <>
+            <span className="grid min-w-0 flex-1 leading-tight">
+              <span className="truncate">{name}</span>
+              <span className="truncate text-[11px] font-normal text-muted-foreground">{user.email}</span>
+            </span>
+            <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="end" className="w-60">
+      <DropdownMenuContent
+        side={collapsed ? 'right' : 'top'}
+        align={collapsed ? 'end' : 'start'}
+        className={collapsed ? 'w-60' : 'w-[var(--radix-dropdown-menu-trigger-width)] min-w-56'}
+      >
         <DropdownMenuLabel>
-          <span className="block font-medium">{name}</span>
-          <span className="block truncate text-[13px] text-muted-foreground">{user.email}</span>
-          <span className="mt-1.5 inline-block rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium">{roleLabels[user.role]}</span>
+          <span className="block truncate text-[13px] font-semibold">{name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+          <span className="mt-2 inline-block rounded-md border bg-muted px-1.5 py-0.5 text-[11px] font-medium">{roleLabels[user.role]}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={toggleTheme}>
+          {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />} {dark ? 'Light theme' : 'Dark theme'}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/settings')}><Settings aria-hidden="true" /> Settings</DropdownMenuItem>
         <DropdownMenuItem asChild><a href={`mailto:${SUPPORT_EMAIL}`}><Mail aria-hidden="true" /> Email support</a></DropdownMenuItem>
         {signInAvailable && (
-          <DropdownMenuItem onSelect={() => signOut().then(() => navigate('/'), () => {})}>
-            <LogOut aria-hidden="true" /> Sign out
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => signOut().then(() => navigate('/'), () => {})}>
+              <LogOut aria-hidden="true" /> Sign out
+            </DropdownMenuItem>
+          </>
         )}
         <DevUserSwitcher current={user.email} />
       </DropdownMenuContent>
@@ -118,28 +182,78 @@ function AccountMenu() {
   );
 }
 
-function Rail() {
+function Sidebar({ collapsed, onToggle }) {
   const path = usePath();
   const { user } = useSession();
+  const staff = isStaff(user);
   const items = [
     { to: '/assist', label: 'Ask ATM Assist', icon: MessageSquareText, match: /^\/assist/ },
-    user && { to: '/tickets', label: isStaff(user) ? 'Ticket views' : 'My requests', icon: Inbox, match: /^\/(tickets|views)/ },
-    { to: '/new', label: isStaff(user) ? 'New ticket' : 'Submit a request form', icon: Plus, match: /^\/new/ },
+    user && { to: '/tickets', label: staff ? 'Ticket views' : 'My requests', icon: Inbox, match: /^\/(tickets|views)/ },
+    { to: '/new', label: staff ? 'New ticket' : 'Submit a request', icon: Plus, match: /^\/new/ },
     { to: '/kb', label: 'Knowledge base', icon: BookOpen, match: /^\/kb/ },
-    user && { to: '/settings', label: 'Settings', icon: Settings, match: /^\/settings/ },
   ].filter(Boolean);
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
 
   return (
-    <nav aria-label="Main" className="flex w-16 shrink-0 flex-col items-center gap-1 bg-rail py-3 max-md:hidden">
-      <Link to="/" className="mb-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand" aria-label="ATM Support home">
-        <img src="/atm-support-agent.svg" alt="" className="size-9" />
-      </Link>
-      {items.map(item => <RailLink key={item.to} {...item} active={item.match.test(path)} />)}
-      <div className="mt-auto flex flex-col items-center gap-2">
-        <ThemeButton />
-        <AccountMenu />
+    <aside
+      className={cn(
+        'flex shrink-0 flex-col border-r bg-sidebar transition-[width] duration-200 max-md:hidden',
+        collapsed ? 'w-[60px]' : 'w-60',
+      )}
+    >
+      <div className={cn('group/brand relative flex h-14 shrink-0 items-center gap-1 px-3', collapsed && 'justify-center px-0')}>
+        <Link
+          to="/"
+          aria-label="ATM Support home"
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring/60',
+            collapsed && 'flex-none group-hover/brand:opacity-0 group-has-[button:focus-visible]/brand:opacity-0',
+          )}
+        >
+          <img src="/atm-support-agent.svg" alt="" className="size-7 shrink-0 rounded-md" />
+          {!collapsed && (
+            <span className="grid min-w-0 leading-tight">
+              <strong className="text-[15px] font-semibold tracking-tight">ATM Support</strong>
+              <small className="truncate text-[11px] text-muted-foreground">Apps That Matter</small>
+            </span>
+          )}
+        </Link>
+        <Tooltip
+          content={<span className="flex items-center gap-2">{toggleLabel}<kbd className="rounded border border-current/30 px-1 font-sans text-[10px] opacity-80">{shortcutLabel}</kbd></span>}
+        >
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            aria-controls="main-navigation"
+            className={cn(
+              'grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60',
+              collapsed && 'absolute inset-0 m-auto opacity-0 group-hover/brand:opacity-100 focus-visible:opacity-100',
+            )}
+          >
+            <PanelLeft className="size-4" aria-hidden="true" />
+          </button>
+        </Tooltip>
       </div>
-    </nav>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        {!collapsed && <p className="mb-1.5 px-2 text-[11px] font-medium text-muted-foreground">Support</p>}
+        <nav id="main-navigation" aria-label="Main" className="grid gap-0.5">
+          {items.map(item => <NavLink key={item.to} {...item} active={item.match.test(path)} collapsed={collapsed} />)}
+        </nav>
+        {user && (
+          <>
+            <hr className="my-2 border-border" />
+            <NavLink to="/settings" label="Settings" icon={Settings} active={/^\/settings/.test(path)} collapsed={collapsed} />
+          </>
+        )}
+      </div>
+
+      <div className="shrink-0 border-t p-2">
+        <AccountMenu collapsed={collapsed} />
+      </div>
+    </aside>
   );
 }
 
@@ -154,13 +268,13 @@ function MobileNav() {
     { to: user ? '/settings' : '/login', label: user ? 'Settings' : 'Sign in', icon: user ? Settings : LogIn, match: /^\/(settings|login)/ },
   ].filter(Boolean);
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-rail md:hidden">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-sidebar md:hidden">
       {items.map(({ to, label, icon: Icon, match }) => (
         <Link
           key={to}
           to={to}
           aria-current={match.test(path) ? 'page' : undefined}
-          className={cn('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] text-rail-muted', match.test(path) && 'text-brand')}
+          className={cn('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted-foreground', match.test(path) && 'text-foreground')}
         >
           <Icon className="size-5" aria-hidden="true" /> {label}
         </Link>
@@ -184,9 +298,9 @@ function TopBar() {
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 border-b bg-background px-4">
       <Link to="/" className="flex items-center gap-2 md:hidden">
-        <img src="/atm-support-agent.svg" alt="" className="size-7" />
+        <img src="/atm-support-agent.svg" alt="" className="size-7 rounded-md" />
+        <span className="text-sm font-semibold">ATM Support</span>
       </Link>
-      <span className="hidden text-sm font-semibold md:inline">Apps That Matter <span className="font-normal text-muted-foreground">Support</span></span>
       <form role="search" onSubmit={search} className="relative ml-auto w-full max-w-xs">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
@@ -210,12 +324,13 @@ export function AppShell({ children }) {
   // Pages scroll inside <main>, so start each new page at its top.
   const path = usePath();
   const main = useRef(null);
+  const [collapsed, toggleSidebar] = useSidebarCollapsed();
   useEffect(() => main.current?.scrollTo(0, 0), [path]);
 
   return (
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider delayDuration={200}>
       <div className="flex h-svh overflow-hidden">
-        <Rail />
+        <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
           <main ref={main} className="min-h-0 flex-1 overflow-y-auto max-md:pb-14">{children}</main>

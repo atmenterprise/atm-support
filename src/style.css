@@ -25,6 +25,8 @@
   --input: oklch(0.885 0 0);
   --ring: oklch(0.708 0 0);
   --surface: oklch(0.985 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.955 0 0);
   --rail: #252620;
   --rail-foreground: #fafaf7;
   --rail-muted: #b9b8ad;
@@ -54,6 +56,8 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --surface: oklch(0.12 0 0);
+  --sidebar: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.235 0 0);
   --rail: #111210;
 }
 
@@ -84,6 +88,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-accent: var(--sidebar-accent);
   --color-rail: var(--rail);
   --color-rail-foreground: var(--rail-foreground);
   --color-rail-muted: var(--rail-muted);

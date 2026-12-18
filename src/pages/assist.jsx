@@ -27,7 +27,7 @@ const starters = [
 ];
 
 function AssistantAvatar() {
-  return <img src="/atm-support-icon.svg" alt="" className="size-8 shrink-0 rounded-full" />;
+  return <img src="/atm-support-agent.svg" alt="" className="size-8 shrink-0 rounded-full" />;
 }
 
 function TypingIndicator() {

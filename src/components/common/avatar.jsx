@@ -6,7 +6,7 @@ const toneFor = name => tones[[...name].reduce((sum, char) => sum + char.charCod
 
 export function Avatar({ name = '', role, className }) {
   if (role === 'bot') {
-    return <img src="/atm-support-icon.svg" alt="" className={cn('size-8 shrink-0 rounded-full', className)} />;
+    return <img src="/atm-support-agent.svg" alt="" className={cn('size-8 shrink-0 rounded-full', className)} />;
   }
   return (
     <span

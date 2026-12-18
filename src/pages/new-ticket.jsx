@@ -181,7 +181,7 @@ function TicketForm() {
 
           {!staff && (
             <Link to="/assist" className="group flex items-center gap-3 rounded-xl border bg-brand/15 p-3 text-sm hover:bg-brand/25 dark:bg-brand/10">
-              <img src="/atm-support-icon.svg" alt="" className="size-8" />
+              <img src="/atm-support-agent.svg" alt="" className="size-8" />
               <span className="grid flex-1">
                 <span className="font-medium">Prefer to chat?</span>
                 <span className="text-[13px] text-muted-foreground">Describe the problem to ATM Assist. It looks for a fix and fills in this form for you.</span>

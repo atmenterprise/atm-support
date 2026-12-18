@@ -1,15 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="ATM Support">
   <title>ATM Support</title>
-  <!-- The ATM "a" mark, drawn as a speech bubble with a typing indicator in its counter. -->
-  <rect width="64" height="64" rx="14" fill="#ffde59"/>
-  <g fill="#252620">
-    <circle cx="29" cy="33" r="19"/>
-    <path d="M39 15h12v37H39z"/>
-    <path d="M15.5 43.5 9 55.5l13.5-5.2z"/>
-  </g>
-  <g fill="#ffde59">
-    <circle cx="20.5" cy="33" r="3.3"/>
-    <circle cx="29" cy="33" r="3.3"/>
-    <circle cx="37.5" cy="33" r="3.3"/>
+  <!-- A support person wearing a headset, in the ATM brand colours. -->
+  <defs>
+    <clipPath id="tile"><rect width="64" height="64" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="64" height="64" fill="#ffde59"/>
+    <g fill="#252620">
+      <!-- Shoulders and head. -->
+      <path d="M11 64c0-12.2 9.4-20 21-20s21 7.8 21 20z"/>
+      <circle cx="32" cy="27" r="10.5"/>
+    </g>
+    <g fill="none" stroke="#252620" stroke-linecap="round">
+      <!-- Headband, clear of the head so it reads as a headset. -->
+      <path d="M17.5 28.5a14.5 14.5 0 0 1 29 0" stroke-width="3.5"/>
+      <!-- Microphone boom from the right ear cup. -->
+      <path d="M46 34.5c0 4.6-3.6 7.5-8.5 7.5" stroke-width="2.6"/>
+    </g>
+    <g fill="#252620">
+      <!-- Ear cups. -->
+      <rect x="14.5" y="24.5" width="7" height="11" rx="3.5"/>
+      <rect x="42.5" y="24.5" width="7" height="11" rx="3.5"/>
+      <!-- Microphone, outlined in yellow so it stands out against the neck. -->
+      <circle cx="36" cy="42" r="2.9" stroke="#ffde59" stroke-width="1.4"/>
+    </g>
   </g>
 </svg>
