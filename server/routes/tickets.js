@@ -1,8 +1,9 @@
 import express from 'express';
-import { db } from './db.js';
-import { botUserId, isStaff, requireStaff, requireUser, STAFF_ROLES } from './auth.js';
+import { db } from '../db/index.js';
+import { botUserId, isStaff, requireStaff, requireUser, STAFF_ROLES } from '../lib/auth.js';
 import { attachmentIds, bindAttachments } from './attachments.js';
-import { triageNote, welcomeReply } from './assist.js';
+import { triageNote, welcomeReply } from '../assist/replies.js';
+import { check } from '../lib/errors.js';
 
 export const STATUSES = { new: 'New', open: 'Open', pending: 'Pending', on_hold: 'On-hold', solved: 'Solved', closed: 'Closed' };
 export const SEVERITIES = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' };
@@ -15,8 +16,6 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const field = value => typeof value === 'string' ? value.trim() : '';
 const validText = (value, maxLength) => value.length > 0 && value.length <= maxLength && !value.includes('\0');
 
-class InputError extends Error {}
-const check = (condition, message) => { if (!condition) throw new InputError(message); };
 
 // A ticket belongs to the user who raised it while signed in. Reports sent before
 // the user had an account are matched by contact email, which relies on the
@@ -178,15 +177,18 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
     res.json(await ticketResponse(req.ticket, req.user));
   });
 
-  app.post('/api/tickets', express.json({ limit: '128kb' }), async (req, res) => {
-    if (!req.is('application/json')) return res.status(415).json({ error: 'Submit your request as JSON.' });
-    const body = req.body ?? {};
-    const staff = isStaff(req.user);
+  /*
+   * Creates a ticket from the request form or from ATM Assist. Returns { number, created },
+   * or null when the reference belongs to a different ticket.
+   * welcome: the bot's first public reply; notes: internal notes from the bot.
+   */
+  async function createTicket(body, user, { welcome, notes = [] } = {}) {
+    const staff = isStaff(user);
 
     const reference = body.reference;
     const summary = field(body.summary);
     const description = field(body.description);
-    const email = req.user && !staff ? req.user.email : field(body.email);
+    const email = user && !staff ? user.email : field(body.email);
     const severity = body.severity ?? 'medium';
     const type = body.type ?? 'problem';
 
@@ -201,7 +203,7 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
     const productVersion = version(body.version);
     const files = attachmentIds(body.attachments);
     check(files, 'Some attachments could not be found. Upload them again.');
-    check(!files.length || req.user, 'Sign in to attach files.');
+    check(!files.length || user, 'Sign in to attach files.');
     const assignee = staff ? await staffUser(body.assigneeId ?? null) : null;
 
     const result = await inTransaction(async client => {
@@ -211,7 +213,7 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          ON CONFLICT (reference) DO NOTHING
          RETURNING number`,
-        [reference, body.product, summary, description, email, staff ? null : req.user?.id ?? null,
+        [reference, body.product, summary, description, email, staff ? null : user?.id ?? null,
           severity, type, productVersion, links, assignee?.id ?? null, assignee ? 'open' : 'new'],
       );
       if (inserted.rowCount === 0) {
@@ -224,16 +226,23 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
       }
 
       const number = Number(inserted.rows[0].number);
-      if (req.user) await bindAttachments(client, files, { uploaderId: req.user.id, reference });
-      if (staff) await addComment(client, reference, req.user.id, 'event', `Created on behalf of ${email}`);
-      if (assignee) await addComment(client, reference, req.user.id, 'event', `Assigned to ${displayName(assignee)}`);
-      await addComment(client, reference, botUserId, 'reply',
-        welcomeReply({ number, product: body.product, summary, description }, articles, productName(body.product)));
+      if (user) await bindAttachments(client, files, { uploaderId: user.id, reference });
+      if (staff) await addComment(client, reference, user.id, 'event', `Created on behalf of ${email}`);
+      if (assignee) await addComment(client, reference, user.id, 'event', `Assigned to ${displayName(assignee)}`);
+      await addComment(client, reference, botUserId, 'reply', welcome
+        ? welcome(number)
+        : welcomeReply({ number, product: body.product, summary, description }, articles, productName(body.product)));
+      for (const note of notes) await addComment(client, reference, botUserId, 'note', note);
       return { number, created: true };
     });
+    return result;
+  }
 
+  app.post('/api/tickets', express.json({ limit: '128kb' }), async (req, res) => {
+    if (!req.is('application/json')) return res.status(415).json({ error: 'Submit your request as JSON.' });
+    const result = await createTicket(req.body ?? {}, req.user);
     if (!result) return res.status(409).json({ error: 'This reference is already in use. Reload the page before trying again.' });
-    res.status(result.created ? 201 : 200).json({ reference, number: result.number });
+    res.status(result.created ? 201 : 200).json({ reference: req.body.reference, number: result.number });
   });
 
   app.patch('/api/tickets/:number', requireUser, ticketParam, express.json({ limit: '16kb' }), async (req, res) => {
@@ -351,8 +360,5 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
     res.status(201).json(await ticketResponse(req.ticket, req.user));
   });
 
-  app.use('/api', (error, _req, res, next) => {
-    if (error instanceof InputError) return res.status(400).json({ error: error.message });
-    next(error);
-  });
+  return { createTicket };
 }

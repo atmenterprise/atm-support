@@ -5,17 +5,17 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/select';
-import { PageColumn } from '@/components/app-shell';
-import { Avatar } from '@/components/avatar';
-import { LoadError, Loading } from '@/components/load-state';
-import { MarkdownEditor } from '@/components/markdown-editor';
-import { PageHeader } from '@/components/page-header';
-import { ProductIcon } from '@/components/product-icon';
-import { SignInPrompt } from '@/components/sign-in-prompt';
-import { SeverityLabel, StatusBadge } from '@/components/ticket-badges';
+import { PageColumn } from '@/components/layout/app-shell';
+import { Avatar } from '@/components/common/avatar';
+import { LoadError, Loading } from '@/components/common/load-state';
+import { MarkdownEditor } from '@/components/common/markdown-editor';
+import { PageHeader } from '@/components/layout/page-header';
+import { ProductIcon } from '@/components/common/product-icon';
+import { SignInPrompt } from '@/components/common/sign-in-prompt';
+import { SeverityLabel, StatusBadge } from '@/components/tickets/ticket-badges';
 import {
   AssigneeSelect, GithubLinksEditor, ProductSelect, Property, ReadOnlyValue, SeveritySelect, StatusSelect, TypeSelect, VersionInput,
-} from '@/components/ticket-fields';
+} from '@/components/tickets/ticket-fields';
 import { api, useApi } from '@/lib/api';
 import { formatBytes, formatDateTime, formatRelative } from '@/lib/format';
 import { Markdown } from '@/lib/markdown';

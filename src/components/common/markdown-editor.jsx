@@ -8,11 +8,12 @@ import { formatBytes } from '@/lib/format';
 import { Markdown } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
 
-const MAX_BYTES = 5 * 1024 * 1024;
+// Matches the server's limit, which stays under Vercel's 4.5 MB request body limit.
+export const MAX_BYTES = 4 * 1024 * 1024;
 const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,.txt,.log,.csv,.json,.yaml,.yml,.pdf,.zip,.gz';
 const typeByExtension = { log: 'text/plain', txt: 'text/plain', csv: 'text/csv', json: 'application/json', yaml: 'application/x-yaml', yml: 'application/x-yaml', pdf: 'application/pdf', zip: 'application/zip', gz: 'application/gzip' };
 
-async function uploadFile(file) {
+export async function uploadFile(file) {
   const type = file.type && file.type !== 'application/octet-stream'
     ? file.type
     : typeByExtension[file.name.split('.').pop()?.toLowerCase()] ?? 'application/octet-stream';
@@ -93,7 +94,7 @@ export function MarkdownEditor({
     setError('');
     if (!canUpload) return setError(uploadHint);
     for (const file of list) {
-      if (file.size > MAX_BYTES) { setError(`${file.name} is larger than 5 MB.`); continue; }
+      if (file.size > MAX_BYTES) { setError(`${file.name} is larger than 4 MB.`); continue; }
       const key = `${file.name}-${file.size}-${Math.random()}`;
       setUploading(current => [...current, { key, name: file.name || 'image' }]);
       try {

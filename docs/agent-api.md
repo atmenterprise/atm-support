@@ -1,0 +1,128 @@
+# Connecting an AI agent to ATM Assist
+
+ATM Assist (`/assist`) is the conversation a customer has before a ticket exists. On each customer turn the portal asks an agent for a reply. The agent answers the customer and fills in a ticket draft. It can also suggest knowledge base articles. The customer reviews the draft beside the conversation and creates the ticket, or says their problem is solved.
+
+The portal comes with a rules agent (`server/assist/rules-agent.js`). It recognizes products, versions, severity and GitHub links, and asks for whatever is missing. To use your own agent, run it as an HTTP service and point the portal at it:
+
+| Variable | Meaning |
+| --- | --- |
+| `AGENT_URL` | The URL the portal POSTs each turn to. Unset: the rules agent answers. |
+| `AGENT_TOKEN` | Optional. Sent as `Authorization: Bearer <token>`. Check it in your agent. |
+| `AGENT_TIMEOUT_MS` | How long to wait for an answer. Default `20000`. |
+
+If your agent times out, answers with a status other than 2xx, or returns no `reply`, the rules agent answers that turn instead and the server logs `AI agent failed; the rules agent answered instead: …`. A customer is never left without a reply. Each ticket's transcript note says which agent answered the last turn (`rules` or `external`).
+
+Your agent decides what to say and what to put in the draft. The portal decides what is allowed: it validates every answer, and it creates the ticket only when the customer asks. An agent cannot create, change or read tickets.
+
+## Request
+
+`POST <AGENT_URL>` with `Content-Type: application/json`:
+
+```json
+{
+  "version": 1,
+  "session": { "id": "0b6f3c1e-…" },
+  "customer": { "signedIn": true, "name": "Dana Whitfield", "email": "dana@example.com" },
+  "messages": [
+    { "role": "assistant", "content": "Hi, I’m **ATM Assist**. Tell me what’s going wrong…", "attachments": [] },
+    { "role": "user", "content": "Koonj archive to S3 stops at part 14 with a checksum mismatch.", "attachments": [
+      { "filename": "console.png", "contentType": "image/png" }
+    ] }
+  ],
+  "draft": {
+    "product": "koonj", "version": "", "type": "problem", "severity": "medium",
+    "summary": "", "description": "", "githubLinks": []
+  },
+  "lockedFields": ["severity"],
+  "products": [
+    { "id": "koonj", "name": "Koonj", "description": "…", "versions": ["0.1.1", "0.1.0"] }
+  ],
+  "articles": [
+    { "slug": "koonj-copy-or-purge", "title": "Koonj: Copy or Purge when you archive", "summary": "…", "product": "koonj", "url": "https://support.example.com/kb/koonj-copy-or-purge" }
+  ]
+}
+```
+
+- `messages` is the whole conversation, oldest first, including the latest customer message. Content is Markdown. A customer may tap a quick reply instead of typing, in which case the message is the reply's label.
+- `customer` is `{ "signedIn": false }` for visitors. Visitors enter their email address when they create the ticket, so your agent never needs to ask for it.
+- `draft` is the ticket as it stands. `lockedFields` lists the fields the customer has edited themselves. The portal ignores changes your agent makes to them, so read them as the customer's answer.
+- `products` lists active products only. `articles` is the whole knowledge base. Neither changes between turns, so you can cache them.
+- Attachment contents are not sent. To use them, fetch them in a later version of this contract.
+
+## Response
+
+`200` with JSON:
+
+```json
+{
+  "reply": "That sounds like a multipart upload failing its checksum. Two articles below cover it.\n\nWhich version of Koonj are you on?",
+  "draft": {
+    "product": "koonj",
+    "type": "problem",
+    "severity": "high",
+    "summary": "Archive to S3 fails at part 14 with a checksum mismatch",
+    "description": "Archiving to S3 stops at part 14 with a checksum mismatch. It worked yesterday on the same bucket."
+  },
+  "suggestions": ["koonj-copy-or-purge", "koonj-before-you-report"],
+  "quickReplies": [
+    { "label": "0.1.1", "set": { "version": "0.1.1" } },
+    { "label": "0.1.0", "set": { "version": "0.1.0" } },
+    { "label": "That solved it", "action": "resolve" },
+    { "label": "Create the ticket", "action": "create" }
+  ]
+}
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `reply` | yes | Markdown, up to 8,000 characters. Rendered and sanitized in the browser: raw HTML, scripts and external images are removed. |
+| `draft` | no | Only the fields to change. Omit a field to leave it as it is. |
+| `draft.product` | | An `id` from `products`, or `""` for not known. |
+| `draft.version` | | Up to 40 characters. Free text, so versions not in the list are allowed. |
+| `draft.type` | | `question`, `problem`, `incident` or `feature_request`. |
+| `draft.severity` | | `low`, `medium`, `high` or `critical`. |
+| `draft.summary` | | The ticket subject, up to 160 characters. |
+| `draft.description` | | The ticket body, Markdown, up to 10,000 characters. |
+| `draft.githubLinks` | | The full list. Each must be `https://github.com/<owner>/<repo>/issues/<n>` or `/pull/<n>`. At most 10. |
+| `suggestions` | no | Article `slug`s, best first, at most 5. They're shown as cards under the reply, and the customer can read them without leaving the conversation. |
+| `quickReplies` | no | At most 6 buttons under the reply. `label` is up to 60 characters. `set` applies draft fields when tapped, then sends the label as the customer's message. `action: "resolve"` ends the conversation as solved. `action: "create"` takes the customer to the draft to review and create it. |
+
+Anything that breaks these rules is dropped without an error: an unknown severity, a product that isn't active, a link that isn't a GitHub issue, a slug that isn't in `articles`, an unknown action. Check the fields in the customer's draft panel while you develop.
+
+The ticket can be created once it has a product, a subject and a description. Fill those in as soon as you can, even provisionally. The customer can edit them before creating it.
+
+## What happens when the ticket is created
+
+The portal creates the ticket from the draft as the customer last saw it. It then posts two messages on the ticket:
+
+- a public reply from ATM Assist, listing the articles already suggested, so the customer isn't sent them twice;
+- an internal note with the whole conversation, for the support team.
+
+Creation is idempotent: if the customer presses the button twice, they get the same ticket number.
+
+## Privacy
+
+Customers are told not to paste passwords or API keys, but some will. Treat the request as personal data: it contains the customer's name, email address and whatever they typed. Don't log it in full, and don't use it for training unless your terms with customers allow it. The portal deletes conversations 30 days after their last message. A ticket keeps its own copy of the conversation as an internal note.
+
+## Trying it locally
+
+Any service that speaks this contract will do. A minimal agent in Node:
+
+```js
+import { createServer } from 'node:http';
+
+createServer(async (request, response) => {
+  let body = '';
+  for await (const chunk of request) body += chunk;
+  const { messages, draft } = JSON.parse(body);
+  const last = messages.at(-1).content;
+  response.setHeader('Content-Type', 'application/json');
+  response.end(JSON.stringify({
+    reply: `You said: ${last}`,
+    draft: { summary: draft.summary || last.slice(0, 100), description: `${draft.description}\n\n${last}`.trim() },
+    quickReplies: [{ label: 'Create the ticket', action: 'create' }],
+  }));
+}).listen(4999);
+```
+
+Then start the portal with `AGENT_URL=http://127.0.0.1:4999`. In Docker Compose, use an address the app container can reach, such as `http://host.docker.internal:4999` or another service's name.

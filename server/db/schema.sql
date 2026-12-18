@@ -75,4 +75,17 @@ CREATE TABLE IF NOT EXISTS attachments (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS attachments_issue_idx ON attachments (issue_reference);
-DELETE FROM attachments WHERE issue_reference IS NULL AND created_at < now() - interval '1 day';
+
+-- Conversations with ATM Assist. outcome: open, ticket (a ticket was created) or resolved (a suggestion solved it).
+CREATE TABLE IF NOT EXISTS assistant_sessions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid REFERENCES users (id) ON DELETE CASCADE,
+    messages jsonb NOT NULL DEFAULT '[]',
+    draft jsonb NOT NULL DEFAULT '{}',
+    outcome text NOT NULL DEFAULT 'open' CHECK (outcome IN ('open', 'ticket', 'resolved')),
+    issue_reference uuid REFERENCES support_issues (reference) ON DELETE SET NULL,
+    agent text NOT NULL DEFAULT 'rules',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS assistant_sessions_updated_idx ON assistant_sessions (updated_at);

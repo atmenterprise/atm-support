@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { db } from '../db/index.js';
 
 // npm run users                                   list users
 // npm run users -- <email> --role agent [--name "Ada Lovelace"]   add a user or change their role

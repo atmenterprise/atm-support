@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ExternalLink, Github, Plus, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
-import { SeverityLabel, StatusBadge } from '@/components/ticket-badges';
+import { SeverityLabel, StatusBadge } from '@/components/tickets/ticket-badges';
 import { SEVERITIES, STATUSES, TYPES, githubLabel } from '@/lib/tickets';
 import { cn } from '@/lib/utils';
 

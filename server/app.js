@@ -1,0 +1,103 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import express from 'express';
+import { db } from './db/index.js';
+import { cleanup } from './db/cleanup.js';
+import { attachUser, devRoutes, ready } from './lib/auth.js';
+import { loadKnowledgeBase, loadProducts } from './lib/catalog.js';
+import { InputError } from './lib/errors.js';
+import { accountRoutes } from './routes/account.js';
+import { assistantRoutes } from './routes/assistant.js';
+import { attachmentRoutes, MAX_ATTACHMENT_BYTES } from './routes/attachments.js';
+import { canAccess, ticketRoutes } from './routes/tickets.js';
+
+const sha256 = value => createHash('sha256').update(value).digest();
+
+// Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. Without the secret the endpoint is off.
+function cronAuthorized(req) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  return timingSafeEqual(sha256(req.get('authorization') ?? ''), sha256(`Bearer ${secret}`));
+}
+
+/*
+ * Builds the API. It doesn't listen on a port or touch the database schema, so the
+ * same app runs behind `node server/index.js` (Docker, local) and as the Vercel
+ * function in api/index.js.
+ *
+ * staticDir: when given, also serves the built frontend and its client-side routes.
+ * On Vercel the CDN serves the frontend instead.
+ */
+export async function createApp({ staticDir } = {}) {
+  const products = await loadProducts();
+  const activeProductIds = new Set(products.filter(product => product.active).map(product => product.id));
+  const articles = await loadKnowledgeBase(new Set(products.map(product => product.id)));
+  const articleIndex = articles.map(({ html: _html, ...meta }) => meta);
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await db.query('SELECT 1 FROM support_issues LIMIT 1');
+      res.json({ status: 'ok' });
+    } catch {
+      res.status(503).json({ status: 'unavailable' });
+    }
+  });
+
+  app.get('/api/cron/cleanup', async (req, res) => {
+    if (!cronAuthorized(req)) return res.status(404).json({ error: 'Endpoint not found.' });
+    res.json({ deleted: await cleanup() });
+  });
+
+  app.get('/api/products', (_req, res) => res.json({ products }));
+
+  app.get('/api/kb', (_req, res) => res.json({ articles: articleIndex }));
+
+  app.get('/api/kb/:slug', (req, res) => {
+    const article = articles.find(item => item.slug === req.params.slug);
+    if (!article) return res.status(404).json({ error: 'Article not found.' });
+    res.json({ article });
+  });
+
+  // Everything below can depend on the users that initialization creates.
+  app.use('/api', async (_req, _res, next) => {
+    await ready();
+    next();
+  });
+  app.use('/api', attachUser);
+  app.use('/api/dev', express.json({ limit: '1kb' }));
+  devRoutes(app);
+
+  accountRoutes(app, { activeProductIds });
+  attachmentRoutes(app, { canAccess });
+  const { createTicket } = ticketRoutes(app, { products, activeProductIds, articles });
+  assistantRoutes(app, { products, articles, createTicket });
+
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
+
+  if (staticDir) {
+    app.use(express.static(staticDir));
+    // Client-side routes such as /tickets and /kb/<slug> are served by the single-page app.
+    // Paths with a file extension are left to 404 so a missing asset doesn't load the page instead.
+    app.get(/^[^.]*$/, (_req, res) => res.sendFile('index.html', { root: staticDir }));
+  }
+
+  app.use((error, _req, res, _next) => {
+    if (error instanceof InputError) return res.status(400).json({ error: error.message });
+    if (error.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'Your request could not be read.' });
+    }
+    if (error.type === 'entity.too.large') {
+      return res.status(413).json({ error: `That’s too large. Files can be up to ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB.` });
+    }
+    console.error('Request failed:', error.code ?? error.name, error.code ? '' : error.message);
+    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  });
+
+  return app;
+}

@@ -1,6 +1,12 @@
+# Run from the repository root: npm run docker:up (see README.md).
+# The project name stays atm-support so the existing postgres-data volume keeps its tickets.
+name: atm-support
+
 services:
   app:
-    build: .
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
     restart: unless-stopped
     ports:
       - "${SUPPORT_BIND:-127.0.0.1}:${SUPPORT_PORT:-3000}:3000"
@@ -12,6 +18,10 @@ services:
       # Local development only: treats every request as this user. Never set it on a reachable server.
       DEV_USER_EMAIL: ${DEV_USER_EMAIL:-}
       DEV_USER_ROLE: ${DEV_USER_ROLE:-admin}
+      # Optional: your AI agent for ATM Assist. See docs/agent-api.md.
+      AGENT_URL: ${AGENT_URL:-}
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      AGENT_TIMEOUT_MS: ${AGENT_TIMEOUT_MS:-20000}
     depends_on:
       db:
         condition: service_healthy

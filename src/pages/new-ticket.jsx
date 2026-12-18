@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, CircleAlert, CircleCheck, Copy, LoaderCircle, Send, ShieldAlert } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, CircleAlert, CircleCheck, Copy, LoaderCircle, Send, ShieldAlert } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { SUPPORT_EMAIL, PageColumn } from '@/components/app-shell';
-import { LoadError, Loading } from '@/components/load-state';
-import { MarkdownEditor } from '@/components/markdown-editor';
-import { ProductIcon } from '@/components/product-icon';
+import { SUPPORT_EMAIL, PageColumn } from '@/components/layout/app-shell';
+import { LoadError, Loading } from '@/components/common/load-state';
+import { MarkdownEditor } from '@/components/common/markdown-editor';
+import { ProductIcon } from '@/components/common/product-icon';
 import {
   AssigneeSelect, GithubLinksEditor, ProductSelect, Property, SeverityPicker, TypeSelect, VersionInput,
-} from '@/components/ticket-fields';
+} from '@/components/tickets/ticket-fields';
 import { api, useApi } from '@/lib/api';
 import { useProducts } from '@/lib/products';
 import { Link, navigate } from '@/lib/router';
@@ -175,6 +175,17 @@ function TicketForm() {
               {staff ? 'Log a request on behalf of a customer.' : 'Tell us what went wrong. We reply in the conversation and by email.'}
             </p>
           </div>
+
+          {!staff && (
+            <Link to="/assist" className="group flex items-center gap-3 rounded-xl border bg-brand/15 p-3 text-sm hover:bg-brand/25 dark:bg-brand/10">
+              <img src="/atm-support-icon.svg" alt="" className="size-8" />
+              <span className="grid flex-1">
+                <span className="font-medium">Prefer to chat?</span>
+                <span className="text-[13px] text-muted-foreground">Describe the problem to ATM Assist. It looks for a fix and fills in this form for you.</span>
+              </span>
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </Link>
+          )}
 
           {(!user || staff) && (
             <div className="grid gap-1.5">

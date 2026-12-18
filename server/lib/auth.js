@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { db } from '../db/index.js';
 
 /*
  * Identity seam. Authentication is not implemented yet: nobody can sign in, so
@@ -37,12 +37,25 @@ export async function upsertUser(email, { role, name } = {}) {
   return rows[0];
 }
 
-export async function initAuth() {
+async function initAuth() {
+  // Every reachable deployment on Vercel, previews included, is public: impersonation there would let anyone act as anyone.
+  if (devMode && process.env.VERCEL) throw new Error('DEV_USER_EMAIL must not be set on Vercel.');
   botUserId = (await upsertUser(BOT.email, { role: 'bot', name: BOT.name })).id;
   if (!devMode) return;
   console.warn(`DEV_USER_EMAIL is set: requests are treated as ${devUserEmail} (${devUserRole}) and anyone can switch user. Use this for local development only.`);
   if (!['customer', 'agent', 'admin'].includes(devUserRole)) throw new Error('DEV_USER_ROLE must be customer, agent or admin.');
   await upsertUser(devUserEmail, { role: devUserRole });
+}
+
+let initializing = null;
+
+// Initializes once per process. A serverless instance calls it on its first request; a failure is retried on the next.
+export function ready() {
+  initializing ??= initAuth().catch(error => {
+    initializing = null;
+    throw error;
+  });
+  return initializing;
 }
 
 function devCookie(req) {

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Inbox, LogIn, LogOut, Mail, Moon, Plus, Search, Settings, Sun, UserRoundCog } from 'lucide-react';
+import { BookOpen, Inbox, LogIn, LogOut, Mail, MessageSquareText, Moon, Plus, Search, Settings, Sun, UserRoundCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip';
-import { Avatar } from '@/components/avatar';
+import { Avatar } from '@/components/common/avatar';
 import { api, useApi } from '@/lib/api';
 import { Link, navigate, usePath } from '@/lib/router';
 import { useSession } from '@/lib/session';
@@ -120,8 +120,9 @@ function Rail() {
   const path = usePath();
   const { user } = useSession();
   const items = [
+    { to: '/assist', label: 'Ask ATM Assist', icon: MessageSquareText, match: /^\/assist/ },
     user && { to: '/tickets', label: isStaff(user) ? 'Ticket views' : 'My requests', icon: Inbox, match: /^\/(tickets|views)/ },
-    { to: '/new', label: isStaff(user) ? 'New ticket' : 'Submit a request', icon: Plus, match: /^\/new/ },
+    { to: '/new', label: isStaff(user) ? 'New ticket' : 'Submit a request form', icon: Plus, match: /^\/new/ },
     { to: '/kb', label: 'Knowledge base', icon: BookOpen, match: /^\/kb/ },
     user && { to: '/settings', label: 'Settings', icon: Settings, match: /^\/settings/ },
   ].filter(Boolean);
@@ -144,8 +145,9 @@ function MobileNav() {
   const path = usePath();
   const { user } = useSession();
   const items = [
+    { to: '/assist', label: 'Get help', icon: MessageSquareText, match: /^\/assist/ },
     user && { to: '/tickets', label: 'Requests', icon: Inbox, match: /^\/(tickets|views)/ },
-    { to: '/new', label: 'New', icon: Plus, match: /^\/new/ },
+    isStaff(user) && { to: '/new', label: 'New', icon: Plus, match: /^\/new/ },
     { to: '/kb', label: 'Articles', icon: BookOpen, match: /^\/kb/ },
     { to: user ? '/settings' : '/login', label: user ? 'Settings' : 'Sign in', icon: user ? Settings : LogIn, match: /^\/(settings|login)/ },
   ].filter(Boolean);
@@ -194,7 +196,9 @@ function TopBar() {
         />
       </form>
       <Button size="sm" asChild className="max-sm:hidden">
-        <Link to="/new"><Plus aria-hidden="true" /> {isStaff(user) ? 'New ticket' : 'New request'}</Link>
+        {isStaff(user)
+          ? <Link to="/new"><Plus aria-hidden="true" /> New ticket</Link>
+          : <Link to="/assist"><MessageSquareText aria-hidden="true" /> Get help</Link>}
       </Button>
     </header>
   );

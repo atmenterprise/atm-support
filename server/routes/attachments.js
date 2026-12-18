@@ -1,8 +1,9 @@
 import express from 'express';
-import { db } from './db.js';
-import { isStaff, requireUser } from './auth.js';
+import { db } from '../db/index.js';
+import { isStaff, requireUser } from '../lib/auth.js';
 
-export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+// Vercel refuses request bodies over 4.5 MB, so uploads stay below that on every host.
+export const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 // Images are shown inline; everything else downloads. SVG and HTML are refused because they can run script.

@@ -2,12 +2,13 @@ import { createRoot } from 'react-dom/client';
 import { FileQuestion } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { AppShell, PageColumn } from '@/components/app-shell';
-import { PageHeader } from '@/components/page-header';
+import { AppShell, PageColumn } from '@/components/layout/app-shell';
+import { PageHeader } from '@/components/layout/page-header';
 import { ProductsProvider } from '@/lib/products';
 import { Link, matchPath, usePath } from '@/lib/router';
 import { SessionProvider } from '@/lib/session';
 import { HomePage } from './pages/home.jsx';
+import { AssistPage } from './pages/assist.jsx';
 import { ArticlePage, KnowledgeBasePage } from './pages/knowledge-base.jsx';
 import { NewTicketPage } from './pages/new-ticket.jsx';
 import { SettingsPage } from './pages/settings.jsx';
@@ -19,6 +20,7 @@ import './style.css';
 // Workspace pages fill the screen; document pages sit in a centred column.
 const routes = [
   ['/', () => <HomePage />],
+  ['/assist', () => <AssistPage />],
   ['/new', () => <NewTicketPage />],
   ['/tickets', () => <ViewsPage />],
   ['/views/:view', ({ view }) => <ViewsPage view={view} />],

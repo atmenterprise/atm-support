@@ -10,8 +10,13 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node server/index.js",
-    "issues": "node server/issues.js",
-    "users": "node server/users.js"
+    "migrate": "node server/db/migrate.js",
+    "vercel-build": "npm run migrate && vite build",
+    "docker": "docker compose --env-file .env -f deploy/docker/compose.yaml",
+    "docker:up": "npm run docker -- up --build -d --wait",
+    "docker:down": "npm run docker -- down",
+    "issues": "node server/cli/issues.js",
+    "users": "node server/cli/users.js"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

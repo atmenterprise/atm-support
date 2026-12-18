@@ -6,7 +6,7 @@ import { marked } from 'marked';
 // DATA_DIR lets a deployment mount its own product list and articles without rebuilding the image.
 const dataDir = process.env.DATA_DIR
   ? pathToFileURL(resolve(process.env.DATA_DIR) + '/')
-  : new URL('../data/', import.meta.url);
+  : new URL('../../data/', import.meta.url);
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function fail(message) {

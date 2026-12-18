@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { db } from '../db/index.js';
 
 const statuses = ['new', 'open', 'pending', 'on_hold', 'solved', 'closed'];
 const [reference, flag, status] = process.argv.slice(2);

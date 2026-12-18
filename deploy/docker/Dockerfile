@@ -1,3 +1,4 @@
+# Build from the repository root: docker build -f deploy/docker/Dockerfile .
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
