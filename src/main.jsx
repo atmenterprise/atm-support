@@ -28,6 +28,7 @@ const routes = [
   ['/kb', () => <PageColumn><KnowledgeBasePage /></PageColumn>],
   ['/kb/:slug', ({ slug }) => <PageColumn><ArticlePage key={slug} slug={slug} /></PageColumn>],
   ['/login', () => <PageColumn><SignInPage /></PageColumn>],
+  ['/signup', () => <PageColumn><SignInPage key="sign-up" initialMode="sign-up" /></PageColumn>],
   ['/settings', () => <PageColumn><SettingsPage /></PageColumn>],
 ];
 

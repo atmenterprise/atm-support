@@ -20,10 +20,12 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "@neon/neon-js": "^0.10.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
     "express": "^5.1.0",
+    "jose": "^6.3.1",
     "lucide-react": "^0.468.0",
     "marked": "^17.0.6",
     "pg": "^8.16.3",

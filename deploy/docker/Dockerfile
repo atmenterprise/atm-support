@@ -3,6 +3,9 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
+# The browser signs in at this URL, so it is built into the frontend.
+ARG NEON_AUTH_URL=""
+ENV NEON_AUTH_URL=$NEON_AUTH_URL
 COPY index.html vite.config.js ./
 COPY public ./public
 COPY src ./src

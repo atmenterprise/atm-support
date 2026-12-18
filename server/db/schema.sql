@@ -11,6 +11,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (lower(email));
 -- customer: raises tickets. agent, admin: the support team. bot: automated replies.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'customer'
     CHECK (role IN ('customer', 'agent', 'admin', 'bot'));
+-- The user's id in Neon Auth (the token's sub claim). Set at their first signed-in request.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_id text;
+CREATE UNIQUE INDEX IF NOT EXISTS users_auth_id_key ON users (auth_id);
 
 CREATE TABLE IF NOT EXISTS support_issues (
     reference uuid PRIMARY KEY,

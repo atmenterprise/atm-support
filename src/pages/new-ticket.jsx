@@ -53,7 +53,8 @@ function Confirmation({ result }) {
             <p className="text-sm text-muted-foreground">
               We’ll reply by email. Include the request number if you{' '}
               <a className="font-medium text-foreground underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}?subject=Request%20%23${result.number}`}>email us about it</a>.
-              {' '}Sign in with the same email address to follow the conversation here.
+              {' '}<Link className="font-medium text-foreground underline underline-offset-4" to={`/signup?next=/tickets/${result.number}`}>Create an account</Link>
+              {' '}or sign in with the same email address to follow its progress here.
             </p>
           </div>
           <div className="flex w-full items-center gap-2 rounded-lg border bg-muted/50 py-1.5 pl-3 pr-1.5">

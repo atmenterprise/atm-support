@@ -1,9 +1,11 @@
 import { LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Link } from '@/lib/router';
+import { Link, usePath } from '@/lib/router';
 
 export function SignInPrompt({ title, children }) {
+  // Come back to this page after signing in.
+  const next = encodeURIComponent(usePath());
   return (
     <Card>
       <CardContent className="grid justify-items-start gap-4 pt-6">
@@ -14,7 +16,10 @@ export function SignInPrompt({ title, children }) {
           <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
           <p className="text-sm text-muted-foreground">{children}</p>
         </div>
-        <Button asChild><Link to="/login">Sign in</Link></Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild><Link to={`/login?next=${next}`}>Sign in</Link></Button>
+          <Button asChild variant="outline"><Link to={`/signup?next=${next}`}>Create an account</Link></Button>
+        </div>
       </CardContent>
     </Card>
   );

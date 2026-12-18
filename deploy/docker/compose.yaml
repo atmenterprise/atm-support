@@ -7,6 +7,8 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
+      args:
+        NEON_AUTH_URL: ${NEON_AUTH_URL:-}
     restart: unless-stopped
     ports:
       - "${SUPPORT_BIND:-127.0.0.1}:${SUPPORT_PORT:-3000}:3000"
@@ -15,6 +17,8 @@ services:
       PGDATABASE: support
       PGUSER: support
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Neon Auth: lets people sign up and sign in. See README.md.
+      NEON_AUTH_URL: ${NEON_AUTH_URL:-}
       # Local development only: treats every request as this user. Never set it on a reachable server.
       DEV_USER_EMAIL: ${DEV_USER_EMAIL:-}
       DEV_USER_ROLE: ${DEV_USER_ROLE:-admin}

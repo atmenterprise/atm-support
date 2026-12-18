@@ -4,7 +4,7 @@ A help desk for Apps That Matter products. Customers submit requests and follow 
 
 - **Help centre** (`/`, `/kb`): ask ATM Assist, browse the knowledge base or fill in a request form, with or without an account.
 - **ATM Assist** (`/assist`): customers describe the problem in their own words. The assistant suggests knowledge base articles that might fix it, and fills in a ticket draft beside the conversation as it learns the product, version, severity and details. The customer can correct any field, then create the ticket in one step or say the problem is solved. The answers come from your own AI agent if you connect one (see [Connect an AI agent](#connect-an-ai-agent)); otherwise built-in rules answer.
-- **Requests and tickets** (`/new`, `/tickets`, `/tickets/<number>`): each ticket records the product impacted, product version, type, severity, status, assigned support person and linked GitHub issues or pull requests, along with a conversation.
+- **Requests and tickets** (`/new`, `/tickets`, `/tickets/<number>`, sign in at `/login` or create an account at `/signup`): each ticket records the product impacted, product version, type, severity, status, assigned support person and linked GitHub issues or pull requests, along with a conversation.
 - **Conversation**: replies are written in Markdown, with code blocks, and can include images and files. You can upload them with the toolbar, paste them, or drop them in. The support team can also add internal notes that the requester never sees. Each change to a ticket is recorded in its conversation, visible to the support team only.
 - **On tickets**, ATM Assist posts a welcome reply on each new request with knowledge base articles that match it, or, for a ticket created from a conversation, the articles it already suggested, plus an internal note with the conversation. Agents can also ask it for an internal triage note, which flags a missing version, steps or error message, a high-severity ticket with nobody assigned, a missing GitHub link, or a credential pasted into the conversation. It uses rules, not an AI model, and never changes a ticket's fields.
 
@@ -63,15 +63,27 @@ Message text is rendered from Markdown and sanitized in the browser. Images in m
 
 ## Accounts
 
-Authentication isn't implemented yet. Until it is, nobody can sign in, the ticket pages ask the user to sign in, and anyone can still submit a request without an account.
+People sign up and sign in with [Neon Auth](https://neon.com/docs/auth/overview) (Managed Better Auth) using an email and password. A signed-in customer sees all their requests under **My requests** and follows each one's status and conversation. Anyone can still submit a request without an account.
 
-To add authentication, change `server/lib/auth.js`: resolve the user from the request in `currentUser()` and set `signInAvailable` to `true`. Then implement the `POST` and `DELETE` handlers for `/api/session` in `server/routes/account.js`. The pages and other endpoints depend only on that interface.
+**How it fits together.** The browser signs in with Neon Auth directly (`src/lib/auth-client.js`, `src/lib/session.jsx`). Neon issues a JWT that lasts 15 minutes, and the browser sends it to the API as `Authorization: Bearer …`. The server checks it against Neon's public keys (`server/lib/neon-auth.js`), then finds or creates the matching portal user (`server/lib/auth.js`). Pages and routes only see `req.user`, so they didn't change.
 
-A ticket belongs to a user when they raised it while signed in. Requests sent before the user had an account, or logged by an agent on their behalf, are matched by contact email, so the identity provider must verify email addresses.
+- **Verified email only.** Tickets are matched to people by email, so the API ignores accounts until their email address is verified. After signing up, people enter the 6-digit code Neon emails them. Without this check, someone could sign up with another person's address and read their tickets.
+- **Existing tickets and accounts.** At their first sign-in, a person is linked to the portal user with the same email. Requests they raised without an account then show up for them, and staff created with `npm run users` keep their role. Give support staff their role *before* they sign in for the first time, or change it afterwards with the same command.
+- **Images in messages.** `<img>` tags can't send a bearer token. So the API also stores the token in an `HttpOnly` cookie limited to `/api/attachments`, and accepts it only for reading files there.
+- **Password resets** use an emailed code as well.
+
+### Set up Neon Auth
+
+1. In the [Neon Console](https://console.neon.tech), open your project and go to **Auth**. Enable it on the branch your `DATABASE_URL` points to.
+2. Under **Configuration**, turn on **Email and password**, and turn on **Verify email at sign-up**. Neon sends the verification and password reset emails.
+3. Under **Domains**, add every origin the portal runs on, such as `https://support.example.com` and your Vercel URL. Add `http://localhost:5173` and `http://localhost:3000` for local development.
+4. Copy the **Auth Base URL** and set it as `NEON_AUTH_URL`: in Vercel's environment variables, or in `.env` for Docker and `npm run dev`. The frontend build includes it, so redeploy or rebuild after changing it.
+
+Without `NEON_AUTH_URL`, nobody can sign in and the sign-in page says accounts aren't available. Neon keeps its own users in the `neon_auth` schema. The portal's `users.auth_id` column holds each person's Neon user id.
 
 ### Develop signed-in features
 
-Set `DEV_USER_EMAIL` in `.env` to treat every request as that user, and `DEV_USER_ROLE` to `customer`, `agent` or `admin` (default `admin`). The account menu then lists every user under **Development: view as**, so you can switch between the customer and agent sides of a conversation. Use this only on your own machine: anyone who can reach the server can act as any user. The app refuses to run on Vercel with `DEV_USER_EMAIL` set.
+Set `DEV_USER_EMAIL` in `.env` to treat every request as that user instead of signing in, and `DEV_USER_ROLE` to `customer`, `agent` or `admin` (default `admin`). The account menu then lists every user under **Development: view as**, so you can switch between the customer and agent sides of a conversation. Use this only on your own machine: anyone who can reach the server can act as any user. The app refuses to run on Vercel with `DEV_USER_EMAIL` set.
 
 ## Project layout
 
@@ -107,6 +119,7 @@ The frontend is served from Vercel's CDN and the API runs as one serverless func
    | Variable | Meaning |
    | --- | --- |
    | `DATABASE_URL` | PostgreSQL connection URL, with `sslmode=require`. A Marketplace integration sets it (or `POSTGRES_URL`) for you. |
+   | `NEON_AUTH_URL` | Neon Auth's Auth Base URL, so people can sign up and sign in. See [Set up Neon Auth](#set-up-neon-auth). |
    | `CRON_SECRET` | A random string, such as the output of `openssl rand -hex 24`. Vercel sends it with the daily cleanup job; without it, the job's endpoint is off. |
    | `AGENT_URL`, `AGENT_TOKEN`, `AGENT_TIMEOUT_MS` | Optional, see [Connect an AI agent](#connect-an-ai-agent). Keep the timeout under 30 seconds, the function's time limit. |
 
