@@ -30,8 +30,6 @@ const routes = [
   ['/tickets/:number', ({ number }) => <TicketPage key={number} number={number} />],
   ['/kb', () => <PageColumn><KnowledgeBasePage /></PageColumn>],
   ['/kb/:slug', ({ slug }) => <PageColumn><ArticlePage key={slug} slug={slug} /></PageColumn>],
-  ['/login', () => <PageColumn><SignInPage /></PageColumn>],
-  ['/signup', () => <PageColumn><SignInPage key="sign-up" initialMode="sign-up" /></PageColumn>],
   ['/settings', () => <PageColumn><SettingsPage /></PageColumn>],
   ['/admin/users', () => <PageColumn><AdminUsersPage /></PageColumn>],
 ];
@@ -51,20 +49,10 @@ function NotFound() {
   );
 }
 
-// Signed out, people see only the home page and the pages to sign in or create an account.
-const publicPaths = new Set(['/', '/login', '/signup']);
+const authPaths = new Set(['/login', '/signup']);
 
 function Router() {
   const path = usePath();
-  const { user, loading } = useSession();
-  const blocked = !user && !publicPaths.has(path);
-
-  useEffect(() => {
-    if (loading || !blocked) return;
-    navigate(`/login?next=${encodeURIComponent(path + window.location.search)}`, { replace: true });
-  }, [loading, blocked, path]);
-
-  if (blocked) return <PageColumn><Loading /></PageColumn>;
   for (const [pattern, render] of routes) {
     const params = matchPath(pattern, path);
     if (params) return render(params);
@@ -72,13 +60,42 @@ function Router() {
   return <NotFound />;
 }
 
+/*
+ * The sign-in page comes first: until someone signs in they see only it, full
+ * screen, with no navigation or views. Any other address sends them there and
+ * returns them to it afterwards.
+ */
+function SignedOut() {
+  const path = usePath();
+  const onAuthPage = authPaths.has(path);
+
+  useEffect(() => {
+    if (onAuthPage) return;
+    const next = path === '/' ? '' : `?next=${encodeURIComponent(path + window.location.search)}`;
+    navigate(`/login${next}`, { replace: true });
+  }, [onAuthPage, path]);
+
+  if (!onAuthPage) return null;
+  return path === '/signup' ? <SignInPage key="sign-up" initialMode="sign-up" /> : <SignInPage key="sign-in" />;
+}
+
+function Portal() {
+  const { user, loading } = useSession();
+  const path = usePath();
+  if (loading) return <div className="grid min-h-svh place-items-center"><Loading /></div>;
+  if (!user) return <SignedOut />;
+  return (
+    <AppShell>
+      {authPaths.has(path) ? <SignInPage /> : <Router />}
+    </AppShell>
+  );
+}
+
 function App() {
   return (
     <SessionProvider>
       <ProductsProvider>
-        <AppShell>
-          <Router />
-        </AppShell>
+        <Portal />
       </ProductsProvider>
     </SessionProvider>
   );
