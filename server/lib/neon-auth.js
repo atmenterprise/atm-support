@@ -3,11 +3,12 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 /*
  * Verifies the tokens Neon Auth (Managed Better Auth) issues to the browser.
  *
- * NEON_AUTH_URL is the project's Auth Base URL from the Neon Console, such as
+ * NEON_AUTH_URL (or VITE_NEON_AUTH_URL, the name Neon's Vercel integration uses) is the
+ * project's Auth Base URL from the Neon Console, such as
  * https://ep-xxx.neonauth.us-east-2.aws.neon.tech/neondb/auth. Tokens are EdDSA-signed
  * JWTs that last 15 minutes; their issuer and audience are that URL's origin.
  */
-export const authUrl = process.env.NEON_AUTH_URL?.trim().replace(/\/+$/, '') || null;
+export const authUrl = (process.env.NEON_AUTH_URL || process.env.VITE_NEON_AUTH_URL)?.trim().replace(/\/+$/, '') || null;
 
 const origin = authUrl && new URL(authUrl).origin;
 // jose fetches the key set once and caches it, refetching when a token names an unknown key.

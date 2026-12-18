@@ -77,7 +77,7 @@ People sign up and sign in with [Neon Auth](https://neon.com/docs/auth/overview)
 1. In the [Neon Console](https://console.neon.tech), open your project and go to **Auth**. Enable it on the branch your `DATABASE_URL` points to.
 2. Under **Configuration**, turn on **Email and password**, and turn on **Verify email at sign-up**. Neon sends the verification and password reset emails.
 3. Under **Domains**, add every origin the portal runs on, such as `https://support.example.com` and your Vercel URL. Add `http://localhost:5173` and `http://localhost:3000` for local development.
-4. Copy the **Auth Base URL** and set it as `NEON_AUTH_URL`: in Vercel's environment variables, or in `.env` for Docker and `npm run dev`. The frontend build includes it, so redeploy or rebuild after changing it.
+4. Copy the **Auth Base URL** and set it as `NEON_AUTH_URL` (`VITE_NEON_AUTH_URL` works too, the name Neon's Vercel integration uses): in Vercel's environment variables, or in `.env` for Docker and `npm run dev`. The frontend build includes it, so redeploy or rebuild after changing it.
 
 Without `NEON_AUTH_URL`, nobody can sign in and the sign-in page says accounts aren't available. Neon keeps its own users in the `neon_auth` schema. The portal's `users.auth_id` column holds each person's Neon user id.
 
@@ -119,7 +119,7 @@ The frontend is served from Vercel's CDN and the API runs as one serverless func
    | Variable | Meaning |
    | --- | --- |
    | `DATABASE_URL` | PostgreSQL connection URL, with `sslmode=require`. A Marketplace integration sets it (or `POSTGRES_URL`) for you. |
-   | `NEON_AUTH_URL` | Neon Auth's Auth Base URL, so people can sign up and sign in. See [Set up Neon Auth](#set-up-neon-auth). |
+   | `NEON_AUTH_URL` or `VITE_NEON_AUTH_URL` | Neon Auth's Auth Base URL, so people can sign up and sign in. See [Set up Neon Auth](#set-up-neon-auth). |
    | `CRON_SECRET` | A random string, such as the output of `openssl rand -hex 24`. Vercel sends it with the daily cleanup job; without it, the job's endpoint is off. |
    | `AGENT_URL`, `AGENT_TOKEN`, `AGENT_TIMEOUT_MS` | Optional, see [Connect an AI agent](#connect-an-ai-agent). Keep the timeout under 30 seconds, the function's time limit. |
 

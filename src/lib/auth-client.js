@@ -1,12 +1,13 @@
 import { createAuthClient } from '@neon/neon-js/auth';
 
 /*
- * Neon Auth (Managed Better Auth). NEON_AUTH_URL is the project's Auth Base URL from
- * the Neon Console, read at build time (see vite.config.js). Without it, nobody can sign in.
+ * Neon Auth (Managed Better Auth). NEON_AUTH_URL, or VITE_NEON_AUTH_URL as Neon's Vercel
+ * integration names it, is the project's Auth Base URL from the Neon Console, read at
+ * build time (see vite.config.js). Without it, nobody can sign in.
  *
  * Calls return { data, error } instead of throwing.
  */
-export const authUrl = import.meta.env.NEON_AUTH_URL?.trim() || null;
+export const authUrl = (import.meta.env.NEON_AUTH_URL || import.meta.env.VITE_NEON_AUTH_URL)?.trim().replace(/\/+$/, '') || null;
 export const authClient = authUrl ? createAuthClient(authUrl) : null;
 
 // A short-lived JWT for the support API, or null when signed out. The client caches
