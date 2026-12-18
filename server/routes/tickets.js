@@ -183,14 +183,17 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
    * Creates a ticket from the request form or from ATM Assist. Returns { number, created },
    * or null when the reference belongs to a different ticket.
    * welcome: the bot's first public reply; notes: internal notes from the bot.
+   * Staff using the request form log tickets on behalf of a customer, so the email comes
+   * from the form. In ATM Assist, every signed-in user files for themselves.
    */
   async function createTicket(body, user, { welcome, notes = [] } = {}) {
     const staff = isStaff(user);
+    const onBehalf = staff && !welcome;
 
     const reference = body.reference;
     const summary = field(body.summary);
     const description = field(body.description);
-    const email = user && !staff ? user.email : field(body.email);
+    const email = user && !onBehalf ? user.email : field(body.email);
     const severity = body.severity ?? 'medium';
     const type = body.type ?? 'problem';
 
@@ -215,7 +218,7 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          ON CONFLICT (reference) DO NOTHING
          RETURNING number`,
-        [reference, body.product, summary, description, email, staff ? null : user?.id ?? null,
+        [reference, body.product, summary, description, email, onBehalf ? null : user?.id ?? null,
           severity, type, productVersion, links, assignee?.id ?? null, assignee ? 'open' : 'new'],
       );
       if (inserted.rowCount === 0) {
@@ -229,7 +232,7 @@ export function ticketRoutes(app, { products, activeProductIds, articles }) {
 
       const number = Number(inserted.rows[0].number);
       if (user) await bindAttachments(client, files, { uploaderId: user.id, reference });
-      if (staff) await addComment(client, reference, user.id, 'event', `Created on behalf of ${email}`);
+      if (onBehalf) await addComment(client, reference, user.id, 'event', `Created on behalf of ${email}`);
       if (assignee) await addComment(client, reference, user.id, 'event', `Assigned to ${displayName(assignee)}`);
       await addComment(client, reference, botUserId, 'reply', welcome
         ? welcome(number)
