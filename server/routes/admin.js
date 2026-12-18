@@ -90,4 +90,17 @@ export function adminRoutes(app) {
     if (before.access !== 'denied') sendInBackground(accessDeniedEmail(user));
     res.json({ user });
   });
+
+  /*
+   * Deletes a portal account. Their tickets stay (matched to their email, with the
+   * account cleared), comments show as from a former user, and their ATM Assist
+   * conversations go. Their Neon sign-in isn't removed: if they sign in again they
+   * come back as a new account waiting for approval, which can then be denied.
+   */
+  app.delete('/api/admin/users/:id', async (req, res) => {
+    const user = await target(req, res);
+    if (!user) return;
+    await db.query(`DELETE FROM users WHERE id = $1 AND role <> 'bot'`, [user.id]);
+    res.json({ deleted: user.id });
+  });
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CircleAlert, LoaderCircle, Search, ShieldAlert, X } from 'lucide-react';
+import { Check, CircleAlert, LoaderCircle, Search, ShieldAlert, Trash2, X } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,11 +48,24 @@ function matches(filter, user) {
   return true;
 }
 
-function UserRow({ user, self, onChanged }) {
+function UserRow({ user, self, onChanged, onDeleted }) {
   const [role, setRole] = useState(user.role);
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => setRole(user.role), [user.role]);
+
+  async function remove() {
+    setPending('delete');
+    setError('');
+    try {
+      await api(`/api/admin/users/${user.id}`, { method: 'DELETE' });
+      onDeleted(user.id);
+    } catch (failure) {
+      setError(failure.message);
+      setPending('');
+    }
+  }
 
   async function run(kind, request) {
     setPending(kind);
@@ -119,7 +132,26 @@ function UserRow({ user, self, onChanged }) {
             {pending === 'role' && <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-label="Saving" />}
           </>
         )}
+        {!self && !confirming && (
+          <Button size="icon" variant="ghost" onClick={() => setConfirming(true)} disabled={Boolean(pending)} aria-label={`Delete ${name}`} title="Delete user" className="size-8 text-muted-foreground hover:text-destructive">
+            <Trash2 aria-hidden="true" />
+          </Button>
+        )}
       </div>
+      {confirming && (
+        <div role="alertdialog" aria-labelledby={`delete-${user.id}`} className="grid gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm sm:col-span-2 sm:flex sm:items-center">
+          <p id={`delete-${user.id}`} className="flex-1">
+            <span className="font-medium">Delete {name}?</span>{' '}
+            <span className="text-muted-foreground">Their account and ATM Assist chats are removed. Their tickets stay. If they sign in again, they’ll come back as a new account waiting for approval.</span>
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="destructive" onClick={remove} disabled={pending === 'delete'} autoFocus>
+              {pending === 'delete' ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />} Delete user
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirming(false)} disabled={pending === 'delete'}>Cancel</Button>
+          </div>
+        </div>
+      )}
       {error && (
         <Alert variant="destructive" className="sm:col-span-2">
           <CircleAlert aria-hidden="true" />
@@ -160,6 +192,7 @@ export function AdminUsersPage() {
   }
 
   const changed = updated => setUsers(current => current.map(user => (user.id === updated.id ? updated : user)));
+  const deleted = id => setUsers(current => current.filter(user => user.id !== id));
 
   return (
     <>
@@ -196,7 +229,7 @@ export function AdminUsersPage() {
             </Card>
           ) : (
             <ul className="divide-y rounded-xl border bg-card">
-              {shown.map(user => <UserRow key={user.id} user={user} self={user.id === me.id} onChanged={changed} />)}
+              {shown.map(user => <UserRow key={user.id} user={user} self={user.id === me.id} onChanged={changed} onDeleted={deleted} />)}
             </ul>
           )}
 
