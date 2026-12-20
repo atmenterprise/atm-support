@@ -16,7 +16,8 @@
     "docker:up": "npm run docker -- up --build -d --wait",
     "docker:down": "npm run docker -- down",
     "issues": "node server/cli/issues.js",
-    "users": "node server/cli/users.js"
+    "users": "node server/cli/users.js",
+    "test": "node --test 'server/**/*.test.js'"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

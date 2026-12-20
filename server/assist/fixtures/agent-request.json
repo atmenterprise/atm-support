@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "session": { "id": "0b6f3c1e-2d4a-4c1b-9a8e-1f2a3b4c5d6e" },
+  "customer": { "signedIn": true, "name": "Dana Whitfield", "email": "dana@example.com" },
+  "messages": [
+    { "role": "assistant", "content": "Hi, I’m **ATM Assist**. Tell me what’s going wrong…", "attachments": [] },
+    { "role": "user", "content": "My LangBraid agent won't build: \"does not support them\"", "attachments": [
+      { "filename": "console.png", "contentType": "image/png" }
+    ] }
+  ],
+  "draft": {
+    "product": "langbraid", "version": "", "type": "problem", "severity": "medium",
+    "summary": "", "description": "", "githubLinks": []
+  },
+  "lockedFields": ["severity"],
+  "products": [
+    { "id": "koonj", "name": "Koonj", "description": "File lifecycle management", "versions": ["0.1.1", "0.1.0"] },
+    { "id": "langbraid", "name": "LangBraid", "description": "AI agent framework for Java", "versions": ["0.1.0"] },
+    { "id": "openmarkdown", "name": "OpenMarkdown", "description": "Markdown editor for AI agents", "versions": ["0.2.0", "0.1.0"] },
+    { "id": "storage-connectors", "name": "Storage connectors", "description": "Java storage connectors", "versions": [] }
+  ],
+  "articles": [
+    { "slug": "langbraid-getting-started", "title": "LangBraid: getting started", "summary": "…", "product": "langbraid", "url": "https://support.example.com/kb/langbraid-getting-started" },
+    { "slug": "koonj-copy-or-purge", "title": "Koonj: Copy or Purge when you archive", "summary": "…", "product": "koonj", "url": "https://support.example.com/kb/koonj-copy-or-purge" },
+    { "slug": "writing-a-good-issue-report", "title": "Writing a good issue report", "summary": "…", "product": null, "url": "https://support.example.com/kb/writing-a-good-issue-report" }
+  ],
+  "unknownFutureField": true
+}

@@ -33,7 +33,7 @@ services:
       # Optional: your AI agent for ATM Assist. See docs/agent-api.md.
       AGENT_URL: ${AGENT_URL:-}
       AGENT_TOKEN: ${AGENT_TOKEN:-}
-      AGENT_TIMEOUT_MS: ${AGENT_TIMEOUT_MS:-20000}
+      AGENT_TIMEOUT_MS: ${AGENT_TIMEOUT_MS:-45000}
     depends_on:
       db:
         condition: service_healthy

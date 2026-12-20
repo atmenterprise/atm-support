@@ -44,7 +44,7 @@ function cleanQuickReplies(value, products) {
   });
 }
 
-function cleanAnswer(answer, { products, articles }) {
+export function cleanAnswer(answer, { products, articles }) {
   const reply = text(answer?.reply, 8000);
   if (!reply) throw new Error('The agent returned no reply.');
   const slugs = new Set(articles.map(article => article.slug));
@@ -65,6 +65,8 @@ async function externalAgent(context) {
     body: JSON.stringify({
       version: 1,
       session: { id: session.id },
+      // The number of customer messages so far. The agent uses it in its run id.
+      turn: messages.filter(message => message.role === 'user').length,
       customer: user ? { name: user.displayName || null, email: user.email, signedIn: true } : { signedIn: false },
       messages: messages.map(({ role, content, attachments = [] }) => ({ role, content, attachments: attachments.map(file => ({ filename: file.filename, contentType: file.contentType })) })),
       draft: { product: draft.product, version: draft.version, type: draft.type, severity: draft.severity, summary: draft.summary, description: draft.description, githubLinks: draft.githubLinks },

@@ -22,6 +22,7 @@ Your agent decides what to say and what to put in the draft. The portal decides 
 {
   "version": 1,
   "session": { "id": "0b6f3c1e-…" },
+  "turn": 1,
   "customer": { "signedIn": true, "name": "Dana Whitfield", "email": "dana@example.com" },
   "messages": [
     { "role": "assistant", "content": "Hi, I’m **ATM Assist**. Tell me what’s going wrong…", "attachments": [] },
@@ -44,6 +45,7 @@ Your agent decides what to say and what to put in the draft. The portal decides 
 ```
 
 - `messages` is the whole conversation, oldest first, including the latest customer message. Content is Markdown. A customer may tap a quick reply instead of typing, in which case the message is the reply's label.
+- `turn` is the number of customer messages so far, counting the latest one. Added after v1 was first published: an agent that ignores it still works.
 - `customer` is `{ "signedIn": false }` for visitors. Visitors enter their email address when they create the ticket, so your agent never needs to ask for it.
 - `draft` is the ticket as it stands. `lockedFields` lists the fields the customer has edited themselves. The portal ignores changes your agent makes to them, so read them as the customer's answer.
 - `products` lists active products only. `articles` is the whole knowledge base. Neither changes between turns, so you can cache them.
@@ -85,6 +87,7 @@ Your agent decides what to say and what to put in the draft. The portal decides 
 | `draft.description` | | The ticket body, Markdown, up to 10,000 characters. |
 | `draft.githubLinks` | | The full list. Each must be `https://github.com/<owner>/<repo>/issues/<n>` or `/pull/<n>`. At most 10. |
 | `suggestions` | no | Article `slug`s, best first, at most 5. They're shown as cards under the reply, and the customer can read them without leaving the conversation. |
+| `runId` | no | An id for this turn in the agent's own records, such as `assist/<session id>/<turn>`. Not used by the portal yet; a later version writes it into the ticket's internal note. |
 | `quickReplies` | no | At most 6 buttons under the reply. `label` is up to 60 characters. `set` applies draft fields when tapped, then sends the label as the customer's message. `action: "resolve"` ends the conversation as solved. `action: "create"` takes the customer to the draft to review and create it. |
 
 Anything that breaks these rules is dropped without an error: an unknown severity, a product that isn't active, a link that isn't a GitHub issue, a slug that isn't in `articles`, an unknown action. Check the fields in the customer's draft panel while you develop.
