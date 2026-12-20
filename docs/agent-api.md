@@ -8,7 +8,7 @@ The portal comes with a rules agent (`server/assist/rules-agent.js`). It recogni
 | --- | --- |
 | `AGENT_URL` | The URL the portal POSTs each turn to. Unset: the rules agent answers. |
 | `AGENT_TOKEN` | Optional. Sent as `Authorization: Bearer <token>`. Check it in your agent. |
-| `AGENT_TIMEOUT_MS` | How long to wait for an answer. Default `20000`. |
+| `AGENT_TIMEOUT_MS` | How long to wait for an answer. Default `20000`. Keep it under the function's 60-second limit on Vercel (`vercel.json`). |
 
 If your agent times out, answers with a status other than 2xx, or returns no `reply`, the rules agent answers that turn instead and the server logs `AI agent failed; the rules agent answered instead: …`. A customer is never left without a reply. Each ticket's transcript note says which agent answered the last turn (`rules` or `external`).
 
@@ -94,6 +94,29 @@ Your agent decides what to say and what to put in the draft. The portal decides 
 Anything that breaks these rules is dropped without an error: an unknown severity, a product that isn't active, a link that isn't a GitHub issue, a slug that isn't in `articles`, an unknown action. Check the fields in the customer's draft panel while you develop.
 
 The ticket can be created once it has a product, a subject and a description. Fill those in as soon as you can, even provisionally. The customer can edit them before creating it.
+
+## Showing progress (optional)
+
+The portal asks with `Accept: text/event-stream, application/json`. An agent that answers with JSON works as before. An agent that can say what it's doing answers `200` with `Content-Type: text/event-stream` instead, and sends [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html):
+
+```text
+event: step
+data: {"kind":"search","label":"Searching the LangBraid documentation"}
+
+event: step
+data: {"kind":"read","label":"Reading “Agent fails to build”"}
+
+event: answer
+data: {"reply":"…","draft":{},"suggestions":[],"quickReplies":[],"runId":"assist/…/1"}
+```
+
+- `step`: shown to the customer straight away, under ATM Assist's avatar, while they wait. `label` is one line of at most 140 characters. `kind` picks the icon: `think`, `search`, `read`, `skill`, `attachment` or `check` (anything else shows as `think`). At most 30 steps a turn are shown.
+- `answer`: the response described above, which ends the turn. It's checked exactly as a JSON answer is.
+- `error`: the turn failed, and the rules agent answers instead, as it does after a non-2xx status. So does a stream that ends without an `answer`.
+
+Write the labels in your agent's code, from fixed text. The customer sees them as they are, so never put model output in them: a search query the model wrote, for example, or its reasoning. The steps of an answered turn are saved with the reply, and the customer can open them under "Worked for …" above it.
+
+The timeout (`AGENT_TIMEOUT_MS`) covers the whole stream.
 
 ## What happens when the ticket is created
 

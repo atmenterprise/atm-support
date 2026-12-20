@@ -158,7 +158,7 @@ The frontend is served from Vercel's CDN and the API runs as one serverless func
    | `PORTAL_ADMIN_EMAILS` | The first administrator's email address. Everyone else is managed on the Users page. |
    | `SMTP_USER`, `SMTP_PASS` | Gmail address and app password for email notifications. See [Set up Gmail SMTP](#set-up-gmail-smtp). |
    | `CRON_SECRET` | A random string, such as the output of `openssl rand -hex 24`. Vercel sends it with the daily cleanup job; without it, the job's endpoint is off. |
-   | `AGENT_URL`, `AGENT_TOKEN`, `AGENT_TIMEOUT_MS` | Optional, see [Connect an AI agent](#connect-an-ai-agent). Keep the timeout under 30 seconds, the function's time limit. |
+   | `AGENT_URL`, `AGENT_TOKEN`, `AGENT_TIMEOUT_MS` | Optional, see [Connect an AI agent](#connect-an-ai-agent). Keep the timeout under 60 seconds, the function's time limit in `vercel.json`. |
 
    Never set `DEV_USER_EMAIL` on Vercel.
 4. **Deploy.** The build runs `npm run migrate` against `DATABASE_URL` and then builds the frontend, so a deployment fails rather than going live against a database it can't use.

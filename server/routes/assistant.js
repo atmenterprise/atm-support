@@ -1,7 +1,7 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/index.js';
-import { agentName, cleanDraftPatch, fetchReport, fetchRun, respond, runIdPattern } from '../assist/agent.js';
+import { agentName, cleanDraftPatch, fetchReport, fetchRun, MAX_STEPS, respond, runIdPattern } from '../assist/agent.js';
 import { attachmentIds } from './attachments.js';
 import { check } from '../lib/errors.js';
 import { requireStaff, requireSubmitter } from '../lib/auth.js';
@@ -40,8 +40,9 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
       id: row.id,
       outcome: row.outcome,
       agent: row.agent,
-      messages: row.messages.map(({ role, content, quick, attachments = [], suggestions = [], quickReplies = [], ticket, at }) => ({
+      messages: row.messages.map(({ role, content, quick, attachments = [], suggestions = [], quickReplies = [], ticket, at, steps, took }) => ({
         role, content, quick: Boolean(quick), attachments, at, ticket,
+        ...(steps?.length && { steps, took }),
         suggestions: suggestions.map(slug => articleBySlug.get(slug)).filter(Boolean)
           .map(({ slug, title, summary, product }) => ({ slug, title, summary, product })),
         quickReplies,
@@ -167,18 +168,48 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
     draft.attachments = [...draft.attachments, ...attachments].slice(0, 20);
 
     const messages = [...row.messages, { role: 'user', content, quick, attachments, at: new Date().toISOString() }];
-    const answer = await respond({
-      session: row, user: req.user, messages, draft, products, articles,
-      baseUrl: `${req.protocol}://${req.get('host')}`,
-    });
-    messages.push({
-      role: 'assistant', content: answer.reply, suggestions: answer.suggestions, quickReplies: answer.quickReplies,
-      agent: answer.agent, ...(answer.runId && { runId: answer.runId }), at: new Date().toISOString(),
-    });
 
-    const next = { ...row, messages, draft: { ...answer.draft, attachments: draft.attachments, locked: draft.locked }, agent: answer.agent };
-    await save(next);
-    res.json({ session: sessionJson(next) });
+    // With Accept: application/x-ndjson, the page gets one JSON line per step the AI agent
+    // reports while it works, then {"type":"session"} with the answer, or {"type":"error"}.
+    const streaming = Boolean(req.get('accept')?.includes('application/x-ndjson'));
+    const write = line => { if (!res.writableEnded) res.write(`${JSON.stringify(line)}\n`); };
+    if (streaming) {
+      res.status(200).type('application/x-ndjson; charset=utf-8').set('X-Accel-Buffering', 'no');
+      res.flushHeaders();
+    }
+    const started = Date.now();
+    const steps = [];
+    const onStep = step => {
+      if (steps.length >= MAX_STEPS) return;
+      steps.push(step);
+      if (streaming) write({ type: 'step', ...step });
+    };
+
+    let next;
+    try {
+      const answer = await respond({
+        session: row, user: req.user, messages, draft, products, articles,
+        baseUrl: `${req.protocol}://${req.get('host')}`,
+      }, { onStep });
+      // Steps of an AI turn that failed aren't kept: the rules agent wrote this answer.
+      const worked = answer.agent === 'external' && steps.length
+        ? { steps, took: Math.max(1, Math.round((Date.now() - started) / 1000)) }
+        : {};
+      messages.push({
+        role: 'assistant', content: answer.reply, suggestions: answer.suggestions, quickReplies: answer.quickReplies,
+        agent: answer.agent, ...(answer.runId && { runId: answer.runId }), ...worked, at: new Date().toISOString(),
+      });
+      next = { ...row, messages, draft: { ...answer.draft, attachments: draft.attachments, locked: draft.locked }, agent: answer.agent };
+      await save(next);
+    } catch (error) {
+      if (!streaming) throw error;
+      console.error('ATM Assist turn failed:', error.code ?? error.name, error.code ? '' : error.message);
+      write({ type: 'error', error: 'Something went wrong. Please try again.' });
+      return res.end();
+    }
+    if (!streaming) return res.json({ session: sessionJson(next) });
+    write({ type: 'session', session: sessionJson(next) });
+    res.end();
   });
 
   app.post('/api/assistant/sessions/:id/ticket', sessionParam, express.json({ limit: '64kb' }), async (req, res) => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from './api.js';
+import { api, apiStream } from './api.js';
 
 const STORAGE_KEY = 'atm-assist-session';
 
@@ -17,6 +17,10 @@ export function useAssistant() {
   const [edits, setEdits] = useState({});
   const [pending, setPending] = useState(null); // 'message' | 'ticket' | 'resolve' | 'resume'
   const [error, setError] = useState('');
+  // While ATM Assist works on a message: when it started, and the steps it has reported so far.
+  const [progress, setProgress] = useState(null);
+  // The time of the answer that just arrived, which the page reveals instead of showing at once.
+  const [fresh, setFresh] = useState(null);
 
   useEffect(() => {
     const id = remembered();
@@ -57,17 +61,24 @@ export function useAssistant() {
       ...previous,
       messages: [...previous.messages, { role: 'user', content: text, quick: Boolean(set), attachments, at: new Date().toISOString(), suggestions: [], quickReplies: [] }],
     }));
+    setProgress({ startedAt: Date.now(), steps: [] });
     try {
-      const { session: next } = await api(`/api/assistant/sessions/${current.id}/messages`, {
-        method: 'POST',
+      const { session: next } = await apiStream(`/api/assistant/sessions/${current.id}/messages`, {
         body: { text, set, draft: edits, attachments: attachments.map(file => file.id) },
+        onLine: line => {
+          if (line.type !== 'step') return;
+          setProgress(previous => previous && { ...previous, steps: [...previous.steps, { kind: line.kind, label: line.label }] });
+        },
       });
+      setFresh(next.messages.at(-1)?.at ?? null);
       setSession(next);
       setEdits({});
       return next;
     } catch (failure) {
       setSession(previous => ({ ...previous, messages: previous.messages.slice(0, -1) }));
       throw failure;
+    } finally {
+      setProgress(null);
     }
   }), [run, ensureSession, edits]);
 
@@ -91,5 +102,6 @@ export function useAssistant() {
   }, []);
 
   const draft = session ? { ...session.draft, ...edits } : null;
-  return { session, draft, edits, setEdits, send, createTicket, resolve, reset, pending, error, setError };
+  const revealed = useCallback(() => setFresh(null), []);
+  return { session, draft, edits, setEdits, send, createTicket, resolve, reset, pending, error, setError, progress, fresh, revealed };
 }

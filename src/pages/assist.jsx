@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, ArrowUp, BookOpen, CircleAlert, ClipboardList, ExternalLink, FileText, Lightbulb, LoaderCircle, Paperclip,
-  RotateCcw, Sparkles, Ticket, Wrench, X,
+  ArrowRight, ArrowUp, BookOpen, ChevronRight, CircleAlert, ClipboardList, ExternalLink, FileText, Lightbulb, ListChecks,
+  LoaderCircle, Paperclip, RotateCcw, Search, ShieldCheck, Sparkles, Ticket, Wrench, X,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,113 @@ function TypingIndicator() {
   );
 }
 
+// The icon for each kind of step ATM Assist reports while it works.
+const stepIcons = { think: Sparkles, search: Search, read: BookOpen, skill: ListChecks, attachment: Paperclip, check: ShieldCheck };
+
+const formatTook = seconds => seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+
+function useElapsed(startedAt) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return Math.max(0, Math.floor((now - startedAt) / 1000));
+}
+
+function StepRow({ step, current }) {
+  const Icon = stepIcons[step.kind] ?? Sparkles;
+  return (
+    <li className={cn('assist-step-in flex items-start gap-2 text-[13px] leading-5', current ? 'font-medium' : 'text-muted-foreground')}>
+      {current
+        ? <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+        : <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />}
+      <span className={cn('min-w-0 break-words', current && 'assist-shimmer')}>{step.label}</span>
+    </li>
+  );
+}
+
+/*
+ * What ATM Assist is doing while the customer waits: the steps the AI agent reports (searching
+ * a product's documentation, reading a section, checking the answer), the latest one live.
+ */
+function WorkingPanel({ progress }) {
+  const elapsed = useElapsed(progress.startedAt);
+  const steps = progress.steps;
+  const current = steps.at(-1) ?? { kind: 'think', label: elapsed < 2 ? 'Reading your message' : 'Thinking' };
+  const done = steps.slice(0, -1);
+  const shown = done.slice(-4);
+  const earlier = done.length - shown.length;
+  return (
+    <div className="flex items-start gap-3">
+      <AssistantAvatar />
+      <div role="status" aria-label={`ATM Assist: ${current.label}`} className="grid w-full min-w-0 max-w-md gap-2 rounded-2xl rounded-tl-sm border bg-card px-4 py-3 shadow-xs">
+        {earlier > 0 && <p className="text-xs text-muted-foreground">{earlier} earlier {earlier === 1 ? 'step' : 'steps'}</p>}
+        <ol className="grid gap-1.5">
+          {shown.map((step, index) => <StepRow key={`${earlier + index}`} step={step} />)}
+          <StepRow key={`current-${steps.length}`} step={current} current />
+        </ol>
+        <p className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <span>{elapsed >= 20 ? 'Still working. A careful answer can take up to a minute.' : 'Working on it'}</span>
+          <span className="tabular-nums">{formatTook(elapsed)}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// Above an answer: how long ATM Assist worked on it, and its steps when opened.
+function WorkLog({ steps, took }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="grid gap-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen(value => !value)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1 justify-self-start rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} aria-hidden="true" />
+        Worked for {formatTook(took ?? 1)} · {steps.length} {steps.length === 1 ? 'step' : 'steps'}
+      </button>
+      {open && (
+        <ol className="ml-1.5 grid gap-1 border-l pl-3">
+          {steps.map((step, index) => <StepRow key={index} step={step} />)}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/*
+ * Shows a new answer a few words at a time, over about a second, so it reads like a reply
+ * rather than a page that loaded. The answer was checked in full before it arrived: this is
+ * only how it appears. Off when the customer prefers reduced motion.
+ */
+function useReveal(text, active, onDone) {
+  const [count, setCount] = useState(active ? 0 : Infinity);
+  useEffect(() => {
+    if (!active) return undefined;
+    const total = text.split(/(\s+)/).length;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || total < 8) {
+      setCount(Infinity);
+      onDone();
+      return undefined;
+    }
+    const perTick = Math.max(2, Math.ceil(total / 45));
+    let shown = 0;
+    const timer = setInterval(() => {
+      shown += perTick;
+      if (shown < total) return setCount(shown);
+      clearInterval(timer);
+      setCount(Infinity);
+      onDone();
+    }, 25);
+    return () => clearInterval(timer);
+  }, [active, text, onDone]);
+  return count === Infinity ? text : text.split(/(\s+)/).slice(0, count).join('');
+}
+
 function SuggestionCard({ article, onOpen }) {
   const { byId } = useProducts();
   const product = article.product && byId.get(article.product);
@@ -68,7 +175,7 @@ function SuggestionCard({ article, onOpen }) {
   );
 }
 
-function Message({ message, onOpenArticle, userName }) {
+function Message({ message, onOpenArticle, userName, reveal = false, onRevealed }) {
   if (message.role === 'user') {
     return (
       <div className="flex items-end justify-end gap-3">
@@ -91,14 +198,21 @@ function Message({ message, onOpenArticle, userName }) {
     );
   }
 
+  return <AssistantMessage message={message} onOpenArticle={onOpenArticle} reveal={reveal} onRevealed={onRevealed} />;
+}
+
+function AssistantMessage({ message, onOpenArticle, reveal, onRevealed }) {
+  const text = useReveal(message.content, reveal, onRevealed);
+  const revealing = text !== message.content;
   return (
     <div className="flex items-start gap-3">
       <AssistantAvatar />
       <div className="grid min-w-0 max-w-[85%] gap-2.5">
+        {message.steps?.length > 0 && <WorkLog steps={message.steps} took={message.took} />}
         <div className="rounded-2xl rounded-tl-sm bg-muted px-4 py-2.5">
-          <Markdown text={message.content} />
+          <Markdown text={text} />
         </div>
-        {message.suggestions?.length > 0 && (
+        {!revealing && message.suggestions?.length > 0 && (
           <div className="grid gap-2 sm:grid-cols-2">
             {message.suggestions.map(article => <SuggestionCard key={article.slug} article={article} onOpen={onOpenArticle} />)}
           </div>
@@ -264,12 +378,15 @@ function ArticlePreview({ slug, onBack }) {
 
 function AssistWorkspace() {
   const assistant = useAssistant();
-  const { session, send, resolve, reset, pending, error } = assistant;
+  const { session, send, resolve, reset, pending, error, progress, fresh, revealed } = assistant;
   const { user } = useSession();
   const [text, setText] = useState('');
   const [article, setArticle] = useState(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const scroller = useRef(null);
+  const content = useRef(null);
+  // Follows the conversation as it grows, unless the customer has scrolled up to read.
+  const following = useRef(true);
   const input = useRef(null);
   const initialQuery = useSearchParam('q');
   const [queued, setQueued] = useState(null);
@@ -293,7 +410,17 @@ function AssistWorkspace() {
   const messages = session?.messages ?? [];
   const last = messages.at(-1);
   const open = !session || session.outcome === 'open';
-  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' }); }, [messages.length, pending]);
+  useEffect(() => {
+    const outer = scroller.current;
+    const inner = content.current;
+    if (!outer || !inner) return undefined;
+    const observer = new ResizeObserver(() => { if (following.current) outer.scrollTop = outer.scrollHeight; });
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, []);
+  // Sending a message always brings the conversation back to the bottom.
+  useEffect(() => { if (pending === 'message') following.current = true; }, [pending]);
+  const revealing = Boolean(fresh) && last?.role === 'assistant' && last.at === fresh;
 
   async function pick(reply) {
     if (reply.action === 'resolve') return resolve();
@@ -332,7 +459,7 @@ function AssistWorkspace() {
           <AssistantAvatar />
           <div className="min-w-0">
             <h1 className="text-sm font-semibold">ATM Assist</h1>
-            <p className="text-xs text-muted-foreground">Finds a fix or drafts your ticket · usually answers in seconds</p>
+            <p className="text-xs text-muted-foreground">Finds a fix or drafts your ticket · shows each step as it works</p>
           </div>
           <div className="ml-auto flex items-center gap-1">
             {session && (
@@ -342,13 +469,28 @@ function AssistWorkspace() {
           </div>
         </header>
 
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
-          <div className="mx-auto grid w-full max-w-3xl gap-5 px-4 py-6 sm:px-6">
+        <div
+          ref={scroller}
+          onScroll={event => {
+            const element = event.currentTarget;
+            following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+          }}
+          className="min-h-0 flex-1 overflow-y-auto"
+          aria-live="polite"
+        >
+          <div ref={content} className="mx-auto grid w-full max-w-3xl gap-5 px-4 py-6 sm:px-6">
             {shown.map((message, index) => (
-              <Message key={`${index}-${message.at ?? ''}`} message={message} onOpenArticle={openArticle} userName={userName} />
+              <Message
+                key={`${index}-${message.at ?? ''}`}
+                message={message}
+                onOpenArticle={openArticle}
+                userName={userName}
+                reveal={revealing && index === shown.length - 1}
+                onRevealed={revealed}
+              />
             ))}
-            {pending === 'message' && <TypingIndicator />}
-            {open && pending !== 'message' && last?.role === 'assistant' && <QuickReplies replies={last.quickReplies} onPick={pick} disabled={Boolean(pending)} />}
+            {pending === 'message' && (progress ? <WorkingPanel progress={progress} /> : <TypingIndicator />)}
+            {open && pending !== 'message' && !revealing && last?.role === 'assistant' && <QuickReplies replies={last.quickReplies} onPick={pick} disabled={Boolean(pending)} />}
 
             {!session && pending !== 'resume' && (
               <div className="grid gap-2 pl-11 sm:grid-cols-3">

@@ -87,15 +87,74 @@ export function agentRequest(context, { origin = APP_URL, sign = signingEnabled,
   };
 }
 
-async function externalAgent(context) {
+// The icons the page has for a step. Anything else shows as "think".
+const STEP_KINDS = new Set(['think', 'search', 'read', 'skill', 'attachment', 'check']);
+export const MAX_STEPS = 30;
+
+// A step the agent reported, as the customer may see it: a known kind and one short line.
+export function cleanStep(value) {
+  const label = typeof value?.label === 'string' ? value.label.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+  if (!label) return null;
+  return { kind: STEP_KINDS.has(value.kind) ? value.kind : 'think', label };
+}
+
+/*
+ * Reads the agent's server-sent events: `step` events go to onStep as they come, and the
+ * `answer` event's JSON is returned. An `error` event, or a stream that ends without an
+ * answer, throws, so the rules agent answers instead.
+ */
+export async function readEvents(stream, onStep = () => {}) {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let steps = 0;
+  const handle = block => {
+    let event = 'message';
+    const data = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    }
+    if (!data.length) return undefined;
+    const json = JSON.parse(data.join('\n'));
+    if (event === 'answer') return { answer: json };
+    if (event === 'error') throw new Error(`The agent failed: ${json?.error ?? 'unknown'}.`);
+    if (event === 'step' && steps < MAX_STEPS) {
+      const step = cleanStep(json);
+      if (step) { steps += 1; onStep(step); }
+    }
+    return undefined;
+  };
+  for await (const chunk of stream) {
+    buffer += decoder.decode(chunk, { stream: true }).replace(/\r\n?/g, '\n');
+    let end;
+    while ((end = buffer.indexOf('\n\n')) !== -1) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const done = handle(block);
+      if (done) return done.answer;
+    }
+  }
+  const done = buffer.trim() && handle(buffer);
+  if (done) return done.answer;
+  throw new Error('The agent stopped before answering.');
+}
+
+async function externalAgent(context, onStep) {
   const response = await fetch(agentUrl, {
     method: 'POST',
     signal: AbortSignal.timeout(timeoutMs),
-    headers: { 'Content-Type': 'application/json', ...(agentToken && { Authorization: `Bearer ${agentToken}` }) },
+    headers: {
+      'Content-Type': 'application/json',
+      // Agents that report their steps stream them; others answer with JSON, as in v1.
+      Accept: 'text/event-stream, application/json',
+      ...(agentToken && { Authorization: `Bearer ${agentToken}` }),
+    },
     body: JSON.stringify(agentRequest(context)),
   });
   if (!response.ok) throw new Error(`The agent answered ${response.status}.`);
-  const body = await response.json();
+  const body = response.headers.get('content-type')?.startsWith('text/event-stream')
+    ? await readEvents(response.body, onStep)
+    : await response.json();
   const runId = typeof body?.runId === 'string' && runIdPattern.test(body.runId) ? body.runId : undefined;
   return { ...cleanAnswer(body, context), ...(runId && { runId }) };
 }
@@ -149,11 +208,12 @@ function callAgent(path, { method = 'GET', query = {}, timeout = 10000 } = {}) {
 /*
  * Returns { reply, draft, suggestions, quickReplies, agent, runId? }. draft is the whole
  * updated draft: fields the customer set themselves (draft.locked) are kept.
+ * onStep: told each step the AI agent reports while it works, for the customer to see.
  */
-export async function respond(context) {
+export async function respond(context, { onStep } = {}) {
   if (agentUrl) {
     try {
-      const answer = await externalAgent(context);
+      const answer = await externalAgent(context, onStep);
       const locked = new Set(context.draft.locked ?? []);
       const patch = Object.fromEntries(Object.entries(answer.draft).filter(([key]) => !locked.has(key)));
       return { ...answer, draft: { ...context.draft, ...patch }, agent: 'external' };

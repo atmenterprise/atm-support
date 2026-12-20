@@ -133,3 +133,25 @@
   .prose-chat pre { @apply p-3 text-[12.5px] leading-5; }
   .prose blockquote { @apply border-l-2 pl-3 text-muted-foreground; }
 }
+
+/* ATM Assist: the step it's working on, and each new step as it appears. */
+@keyframes assist-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+.assist-shimmer {
+  background: linear-gradient(90deg, var(--foreground) 35%, var(--muted-foreground) 50%, var(--foreground) 65%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: assist-shimmer 2.2s linear infinite;
+}
+@keyframes assist-step-in {
+  from { opacity: 0; transform: translateY(3px); }
+}
+.assist-step-in { animation: assist-step-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .assist-shimmer { animation: none; background: none; color: inherit; }
+  .assist-step-in { animation: none; }
+}
