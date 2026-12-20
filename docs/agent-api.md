@@ -104,6 +104,15 @@ The portal creates the ticket from the draft as the customer last saw it. It the
 
 Creation is idempotent: if the customer presses the button twice, they get the same ticket number.
 
+## Maintenance
+
+Two more endpoints next to `/v1/assist`, with the same bearer token. Both need the agent's `DATABASE_URL`.
+
+| Endpoint | Called by | Does |
+| --- | --- | --- |
+| `POST /v1/maintenance/retention` | the daily cleanup cron, `/api/cron/cleanup` | Deletes runs older than 30 days. Returns `{ "deleted": <journal entries> }` |
+| `GET /v1/reports/not-covered?days=7` | the Monday cron, `/api/cron/agent-report`, which emails it to `ADMIN_EMAIL`; and staff at `/api/staff/agent-report?days=` | Per product: turns, the share answered, asking for details, not covered, refused and failed, cost per turn, and the questions that weren't covered. Returns `{ from, to, products, markdown }`, or 409 when runs are kept in memory |
+
 ## Privacy
 
 Customers are told not to paste passwords or API keys, but some will. Treat the request as personal data: it contains the customer's name, email address and whatever they typed. Don't log it in full, and don't use it for training unless your terms with customers allow it. The portal deletes conversations 30 days after their last message. A ticket keeps its own copy of the conversation as an internal note.

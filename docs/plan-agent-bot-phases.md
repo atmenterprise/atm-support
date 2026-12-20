@@ -11,7 +11,7 @@ Conventions:
 
 ## Where we are
 
-Updated 2026-12-20. Phases 1 to 3 are merged into `main` in `atm-support-agent`; phase 4 is committed on `main` in both repos (not pushed).
+Updated 2026-12-20. Phases 1 to 3 are merged into `main` in `atm-support-agent`; phases 4 and 5 are committed on `main` in both repos (not pushed).
 
 | Item | State |
 | --- | --- |
@@ -27,6 +27,9 @@ Updated 2026-12-20. Phases 1 to 3 are merged into `main` in `atm-support-agent`;
 | Phase 3 live: each product's eval, guardrails, deploy | **Not run**: needs the Gemini key and prices. Then turn bots on one at a time in `BOTS` |
 | Phase 4 code: 4.1 to 4.6 | Done. Portal: signed 5-minute attachment links (`ATTACHMENT_URL_SECRET`), run ids kept and listed in the ticket note, staff-only `/api/staff/agent-runs`. Agent: `read_attachment` (portal origin only, 20 KB text, screenshot transcription), escalation levels 1 and 2 enforced in code, `GET /v1/runs`, 5 attachment guardrail cases. 82 agent tests, 7 portal tests |
 | Phase 4 live: 4.3 transcription, guardrail set, 4.7 | **Not run**: needs the Gemini key, then a deployment with `ATTACHMENT_URL_SECRET` on the portal and `PORTAL_ORIGIN` on the agent |
+| Phase 5 code: 5.1 to 5.4 | Done. 5.1: the portal's daily cleanup cron also calls the agent's `POST /v1/maintenance/retention`. 5.2: agent `GET /v1/reports/not-covered`, emailed to `ADMIN_EMAIL` on Mondays (cron `/api/cron/agent-report`) and open to staff at `/api/staff/agent-report`; Gemini failures are counted as errors, not gaps. 5.3: `Replays` and `ReplayTest`, with `LiveEvalTest#recordReplays` to record. 5.4: release checklist in the agent README; live evals compared with `evals/baseline.json`. 88 agent tests, 9 portal tests; retention and the report checked locally against PostgreSQL |
+| Phase 5 live: 5.2 first report, 5.3 recordings, 5.4 baseline | **Not run**: need the Gemini key. Record the replays and set the baseline from the first accepted live run |
+| Phase 5 later: 5.5, 5.6, 5.7 | **Waiting**: LangBraid 0.1.2 (skills, retriever, retention) and image messages aren't released; `langbraid-server` needs a long-running instance. Listed under "Later" in the agent README |
 
 ## Overview
 

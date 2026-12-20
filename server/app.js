@@ -1,10 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import express from 'express';
+import { agentRetention, fetchReport } from './assist/agent.js';
 import { db } from './db/index.js';
 import { cleanup } from './db/cleanup.js';
 import { attachUser, devRoutes, ready } from './lib/auth.js';
 import { loadKnowledgeBase, loadProducts } from './lib/catalog.js';
 import { InputError } from './lib/errors.js';
+import { ADMIN_EMAIL, sendMail } from './lib/mailer.js';
 import { authProxyRoutes } from './lib/neon-auth.js';
 import { accountRoutes } from './routes/account.js';
 import { adminRoutes } from './routes/admin.js';
@@ -53,7 +55,35 @@ export async function createApp({ staticDir } = {}) {
 
   app.get('/api/cron/cleanup', async (req, res) => {
     if (!cronAuthorized(req)) return res.status(404).json({ error: 'Endpoint not found.' });
-    res.json({ deleted: await cleanup() });
+    const deleted = await cleanup();
+    // The AI agent's runs hold the same conversations, so they go on the same schedule.
+    try {
+      const agent = await agentRetention();
+      if (agent) deleted.agentRunEntries = agent.deleted;
+    } catch (error) {
+      console.error('AI agent retention failed:', error.message);
+      deleted.agentRunEntries = 'failed';
+    }
+    res.json({ deleted });
+  });
+
+  // Mondays: the AI agent's "not covered" report, to the admin, to fill gaps in its knowledge.
+  app.get('/api/cron/agent-report', async (req, res) => {
+    if (!cronAuthorized(req)) return res.status(404).json({ error: 'Endpoint not found.' });
+    let report;
+    try {
+      report = await fetchReport(7);
+    } catch (error) {
+      console.error('Could not fetch the AI agent report:', error.message);
+      return res.status(502).json({ error: 'The AI agent could not be reached.' });
+    }
+    if (!report) return res.json({ sent: false, reason: 'The AI agent is not set up, or keeps no runs.' });
+    const sent = await sendMail({
+      to: ADMIN_EMAIL,
+      subject: 'ATM Assist: questions it could not answer this week',
+      text: report.markdown,
+    });
+    res.json({ sent, products: report.products.length });
   });
 
   app.get('/api/products', (_req, res) => res.json({ products }));

@@ -1,7 +1,7 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/index.js';
-import { agentName, cleanDraftPatch, fetchRun, respond, runIdPattern } from '../assist/agent.js';
+import { agentName, cleanDraftPatch, fetchReport, fetchRun, respond, runIdPattern } from '../assist/agent.js';
 import { attachmentIds } from './attachments.js';
 import { check } from '../lib/errors.js';
 import { requireStaff, requireSubmitter } from '../lib/auth.js';
@@ -133,6 +133,21 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
     }
     if (!run) return res.status(404).json({ error: 'Run not found. Runs are kept for 30 days.' });
     res.set('Cache-Control', 'no-store').json(run);
+  });
+
+  // Staff only: the AI agent's "not covered" report, as Markdown. ?days=1-31, default 7.
+  app.get('/api/staff/agent-report', requireStaff, async (req, res) => {
+    const days = req.query.days === undefined ? 7 : Number(req.query.days);
+    check(Number.isInteger(days) && days >= 1 && days <= 31, 'Choose between 1 and 31 days.');
+    let report;
+    try {
+      report = await fetchReport(days);
+    } catch (error) {
+      console.error('Could not fetch the AI agent report:', error.message);
+      return res.status(502).json({ error: 'The AI agent could not be reached.' });
+    }
+    if (!report) return res.status(404).json({ error: 'No report: the AI agent is not set up, or keeps no runs.' });
+    res.set('Cache-Control', 'no-store').type('text/markdown; charset=utf-8').send(report.markdown);
   });
 
   app.post('/api/assistant/sessions/:id/messages', sessionParam, express.json({ limit: '64kb' }), async (req, res) => {

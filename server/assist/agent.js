@@ -106,15 +106,44 @@ async function externalAgent(context) {
  */
 export async function fetchRun(runId) {
   if (!agentUrl || !runIdPattern.test(runId ?? '')) return null;
-  const url = new URL(agentUrl.replace(/\/v1\/assist\/?$/, '/v1/runs'));
-  url.searchParams.set('id', runId);
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(10000),
-    headers: agentToken ? { Authorization: `Bearer ${agentToken}` } : {},
-  });
+  const response = await callAgent('/v1/runs', { query: { id: runId } });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`The agent answered ${response.status}.`);
   return response.json();
+}
+
+/*
+ * Deletes the agent's runs past its 30-day retention, from the daily cleanup.
+ * Returns { deleted }, or null without AGENT_URL.
+ */
+export async function agentRetention() {
+  if (!agentUrl) return null;
+  const response = await callAgent('/v1/maintenance/retention', { method: 'POST', timeout: 30000 });
+  if (!response.ok) throw new Error(`The agent answered ${response.status}.`);
+  return response.json();
+}
+
+/*
+ * The agent's "not covered" report for the last `days` days: { from, to, products, markdown },
+ * or null without AGENT_URL or when its runs are kept in memory.
+ */
+export async function fetchReport(days = 7) {
+  if (!agentUrl) return null;
+  const response = await callAgent('/v1/reports/not-covered', { query: { days: String(days) }, timeout: 30000 });
+  if (response.status === 409) return null;
+  if (!response.ok) throw new Error(`The agent answered ${response.status}.`);
+  return response.json();
+}
+
+// Another endpoint of the agent, next to AGENT_URL's /v1/assist.
+function callAgent(path, { method = 'GET', query = {}, timeout = 10000 } = {}) {
+  const url = new URL(agentUrl.replace(/\/v1\/assist\/?$/, path));
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  return fetch(url, {
+    method,
+    signal: AbortSignal.timeout(timeout),
+    headers: agentToken ? { Authorization: `Bearer ${agentToken}` } : {},
+  });
 }
 
 /*
