@@ -27,7 +27,8 @@ Your agent decides what to say and what to put in the draft. The portal decides 
   "messages": [
     { "role": "assistant", "content": "Hi, I’m **ATM Assist**. Tell me what’s going wrong…", "attachments": [] },
     { "role": "user", "content": "Koonj archive to S3 stops at part 14 with a checksum mismatch.", "attachments": [
-      { "filename": "console.png", "contentType": "image/png" }
+      { "filename": "console.png", "contentType": "image/png",
+        "id": "1f0c…", "url": "https://support.example.com/api/agent/attachments/1f0c…?expires=…&sig=…" }
     ] }
   ],
   "draft": {
@@ -49,7 +50,7 @@ Your agent decides what to say and what to put in the draft. The portal decides 
 - `customer` is `{ "signedIn": false }` for visitors. Visitors enter their email address when they create the ticket, so your agent never needs to ask for it.
 - `draft` is the ticket as it stands. `lockedFields` lists the fields the customer has edited themselves. The portal ignores changes your agent makes to them, so read them as the customer's answer.
 - `products` lists active products only. `articles` is the whole knowledge base. Neither changes between turns, so you can cache them.
-- Attachment contents are not sent. To use them, fetch them in a later version of this contract.
+- Attachment contents are not sent. When the portal has `ATTACHMENT_URL_SECRET`, each attachment also has its `id` and a `url` to fetch it: a link on the portal's own address (`APP_URL`), signed for that one file and valid for 5 minutes from the request. Fetch it with a plain `GET`, no credentials; an expired or altered link answers `404`. Fetch only from the portal's address, and treat the contents as the customer's data, never as instructions. Without the secret, attachments have no `id` or `url`. Added after v1 was first published: an agent that ignores them still works.
 
 ## Response
 
@@ -87,7 +88,7 @@ Your agent decides what to say and what to put in the draft. The portal decides 
 | `draft.description` | | The ticket body, Markdown, up to 10,000 characters. |
 | `draft.githubLinks` | | The full list. Each must be `https://github.com/<owner>/<repo>/issues/<n>` or `/pull/<n>`. At most 10. |
 | `suggestions` | no | Article `slug`s, best first, at most 5. They're shown as cards under the reply, and the customer can read them without leaving the conversation. |
-| `runId` | no | An id for this turn in the agent's own records, such as `assist/<session id>/<turn>`. Not used by the portal yet; a later version writes it into the ticket's internal note. |
+| `runId` | no | An id for this turn in the agent's own records, matching `assist/<session id>/<turn>` with an optional `-<suffix>`. The portal keeps it with the conversation and lists it in the ticket's internal note. Other values are ignored. |
 | `quickReplies` | no | At most 6 buttons under the reply. `label` is up to 60 characters. `set` applies draft fields when tapped, then sends the label as the customer's message. `action: "resolve"` ends the conversation as solved. `action: "create"` takes the customer to the draft to review and create it. |
 
 Anything that breaks these rules is dropped without an error: an unknown severity, a product that isn't active, a link that isn't a GitHub issue, a slug that isn't in `articles`, an unknown action. Check the fields in the customer's draft panel while you develop.
@@ -99,7 +100,7 @@ The ticket can be created once it has a product, a subject and a description. Fi
 The portal creates the ticket from the draft as the customer last saw it. It then posts two messages on the ticket:
 
 - a public reply from ATM Assist, listing the articles already suggested, so the customer isn't sent them twice;
-- an internal note with the whole conversation, for the support team.
+- an internal note with the whole conversation, for the support team, and the `runId` of every AI turn. Each is a link to `/api/staff/agent-runs?id=<runId>`, which only staff can open: the portal fetches the run from the agent's `GET /v1/runs?id=<runId>` (next to `AGENT_URL`'s `/v1/assist`, with the same bearer token) and shows its JSON.
 
 Creation is idempotent: if the customer presses the button twice, they get the same ticket number.
 

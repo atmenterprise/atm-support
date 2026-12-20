@@ -11,7 +11,7 @@ Conventions:
 
 ## Where we are
 
-Updated 2026-12-20. Phase 1 is on branch `feature/phase-1` in `atm-support-agent` (committed), phase 2 on `feature/phase-2` and phase 3 on `feature/phase-3` (not committed).
+Updated 2026-12-20. Phases 1 to 3 are merged into `main` in `atm-support-agent`; phase 4 is committed on `main` in both repos (not pushed).
 
 | Item | State |
 | --- | --- |
@@ -25,6 +25,8 @@ Updated 2026-12-20. Phase 1 is on branch `feature/phase-1` in `atm-support-agent
 | Phase 3 code and content: 3.1 to 3.4, 3.6 | Done: prompts, skills and evaluation sets for Koonj (28 cases), Storage connectors (15) and OpenMarkdown (15); triage node with 11 guardrail cases; graph drawing generated into the README. 71 tests |
 | Phase 3 step 3.5 | Built: `INLINE_DOCS` and `LiveEvalTest#searchOrInline`. Every product is under 30,000 tokens (Koonj about 17,000), so all four are candidates. **Decision waits for live runs** |
 | Phase 3 live: each product's eval, guardrails, deploy | **Not run**: needs the Gemini key and prices. Then turn bots on one at a time in `BOTS` |
+| Phase 4 code: 4.1 to 4.6 | Done. Portal: signed 5-minute attachment links (`ATTACHMENT_URL_SECRET`), run ids kept and listed in the ticket note, staff-only `/api/staff/agent-runs`. Agent: `read_attachment` (portal origin only, 20 KB text, screenshot transcription), escalation levels 1 and 2 enforced in code, `GET /v1/runs`, 5 attachment guardrail cases. 82 agent tests, 7 portal tests |
+| Phase 4 live: 4.3 transcription, guardrail set, 4.7 | **Not run**: needs the Gemini key, then a deployment with `ATTACHMENT_URL_SECRET` on the portal and `PORTAL_ORIGIN` on the agent |
 
 ## Overview
 

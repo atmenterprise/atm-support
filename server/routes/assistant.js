@@ -1,10 +1,10 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/index.js';
-import { agentName, cleanDraftPatch, respond } from '../assist/agent.js';
+import { agentName, cleanDraftPatch, fetchRun, respond, runIdPattern } from '../assist/agent.js';
 import { attachmentIds } from './attachments.js';
 import { check } from '../lib/errors.js';
-import { requireSubmitter } from '../lib/auth.js';
+import { requireStaff, requireSubmitter } from '../lib/auth.js';
 
 /*
  * ATM Assist conversations. A customer describes the problem; the agent suggests
@@ -120,6 +120,21 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
 
   app.get('/api/assistant/sessions/:id', sessionParam, (req, res) => res.json({ session: sessionJson(req.chat) }));
 
+  // Staff only: an AI turn's run from atm-support-agent, linked from the ticket's internal note.
+  app.get('/api/staff/agent-runs', requireStaff, async (req, res) => {
+    const id = typeof req.query.id === 'string' ? req.query.id : '';
+    check(runIdPattern.test(id), 'That is not an AI agent run id.');
+    let run;
+    try {
+      run = await fetchRun(id);
+    } catch (error) {
+      console.error('Could not fetch an AI agent run:', error.message);
+      return res.status(502).json({ error: 'The AI agent could not be reached.' });
+    }
+    if (!run) return res.status(404).json({ error: 'Run not found. Runs are kept for 30 days.' });
+    res.set('Cache-Control', 'no-store').json(run);
+  });
+
   app.post('/api/assistant/sessions/:id/messages', sessionParam, express.json({ limit: '64kb' }), async (req, res) => {
     const row = req.chat;
     const body = req.body ?? {};
@@ -143,7 +158,7 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
     });
     messages.push({
       role: 'assistant', content: answer.reply, suggestions: answer.suggestions, quickReplies: answer.quickReplies,
-      agent: answer.agent, at: new Date().toISOString(),
+      agent: answer.agent, ...(answer.runId && { runId: answer.runId }), at: new Date().toISOString(),
     });
 
     const next = { ...row, messages, draft: { ...answer.draft, attachments: draft.attachments, locked: draft.locked }, agent: answer.agent };
@@ -161,7 +176,12 @@ export function assistantRoutes(app, { products, articles, createTicket }) {
     const transcript = row.messages
       .map(message => `**${message.role === 'user' ? 'Customer' : 'ATM Assist'}:** ${message.content}`)
       .join('\n\n');
-    const note = `**Conversation with ATM Assist** (${row.agent === 'external' ? 'AI agent' : 'rules agent'})\n\n${transcript}`.slice(0, 19000);
+    // Staff can open each AI turn's run: what the bot read, every model and tool call, and the cost.
+    const runIds = [...new Set(row.messages.map(message => message.runId).filter(Boolean))];
+    const runs = runIds.length
+      ? `\n\n**AI agent runs:** ${runIds.map(id => `[${id}](/api/staff/agent-runs?id=${encodeURIComponent(id)})`).join(', ')}`
+      : '';
+    const note = `**Conversation with ATM Assist** (${row.agent === 'external' ? 'AI agent' : 'rules agent'})${runs}\n\n${transcript}`.slice(0, 19000);
     const firstName = req.user?.displayName?.split(' ')[0];
 
     const result = await createTicket({

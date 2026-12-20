@@ -1,4 +1,6 @@
 import { rulesAgent } from './rules-agent.js';
+import { APP_URL } from '../lib/mailer.js';
+import { signedAttachmentUrl, signingEnabled } from '../lib/signed-urls.js';
 
 /*
  * The connection between ATM Assist and an AI agent. See docs/agent-api.md for the contract.
@@ -12,6 +14,10 @@ const agentToken = process.env.AGENT_TOKEN?.trim() || null;
 const timeoutMs = Number(process.env.AGENT_TIMEOUT_MS) || 20000;
 
 export const agentName = agentUrl ? 'external' : 'rules';
+export const agentConfigured = Boolean(agentUrl);
+
+// The id atm-support-agent gives each turn's run: assist/<session>/<turn>, maybe with a suffix.
+export const runIdPattern = /^assist\/[A-Za-z0-9-]{1,64}\/\d{1,6}(-[a-z0-9]{1,8})?$/;
 
 const SEVERITIES = ['low', 'medium', 'high', 'critical'];
 const TYPES = ['question', 'problem', 'incident', 'feature_request'];
@@ -56,31 +62,63 @@ export function cleanAnswer(answer, { products, articles }) {
   };
 }
 
-async function externalAgent(context) {
+/*
+ * The request body (contract v1). Attachments get their id and a signed link valid for 5
+ * minutes on the portal's own address (APP_URL), when ATTACHMENT_URL_SECRET is set.
+ */
+export function agentRequest(context, { origin = APP_URL, sign = signingEnabled, now } = {}) {
   const { session, user, messages, draft, products, articles, baseUrl } = context;
-  const response = await fetch(agentUrl, {
-    method: 'POST',
-    signal: AbortSignal.timeout(timeoutMs),
-    headers: { 'Content-Type': 'application/json', ...(agentToken && { Authorization: `Bearer ${agentToken}` }) },
-    body: JSON.stringify({
+  const attachment = file => ({
+    filename: file.filename,
+    contentType: file.contentType,
+    ...(sign && file.id && { id: file.id, url: signedAttachmentUrl(origin, file.id, now && { now }) }),
+  });
+  return {
       version: 1,
       session: { id: session.id },
       // The number of customer messages so far. The agent uses it in its run id.
       turn: messages.filter(message => message.role === 'user').length,
       customer: user ? { name: user.displayName || null, email: user.email, signedIn: true } : { signedIn: false },
-      messages: messages.map(({ role, content, attachments = [] }) => ({ role, content, attachments: attachments.map(file => ({ filename: file.filename, contentType: file.contentType })) })),
+      messages: messages.map(({ role, content, attachments = [] }) => ({ role, content, attachments: attachments.map(attachment) })),
       draft: { product: draft.product, version: draft.version, type: draft.type, severity: draft.severity, summary: draft.summary, description: draft.description, githubLinks: draft.githubLinks },
       lockedFields: draft.locked ?? [],
       products: products.filter(product => product.active).map(({ id, name, description, versions }) => ({ id, name, description, versions })),
       articles: articles.map(({ slug, title, summary, product }) => ({ slug, title, summary, product, url: `${baseUrl}/kb/${slug}` })),
-    }),
+  };
+}
+
+async function externalAgent(context) {
+  const response = await fetch(agentUrl, {
+    method: 'POST',
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: { 'Content-Type': 'application/json', ...(agentToken && { Authorization: `Bearer ${agentToken}` }) },
+    body: JSON.stringify(agentRequest(context)),
   });
   if (!response.ok) throw new Error(`The agent answered ${response.status}.`);
-  return cleanAnswer(await response.json(), context);
+  const body = await response.json();
+  const runId = typeof body?.runId === 'string' && runIdPattern.test(body.runId) ? body.runId : undefined;
+  return { ...cleanAnswer(body, context), ...(runId && { runId }) };
 }
 
 /*
- * Returns { reply, draft, suggestions, quickReplies, agent }. draft is the whole
+ * A turn's run from atm-support-agent (GET /v1/runs next to AGENT_URL's /v1/assist), for
+ * staff. Returns the agent's JSON, or null when there's no agent or no such run.
+ */
+export async function fetchRun(runId) {
+  if (!agentUrl || !runIdPattern.test(runId ?? '')) return null;
+  const url = new URL(agentUrl.replace(/\/v1\/assist\/?$/, '/v1/runs'));
+  url.searchParams.set('id', runId);
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(10000),
+    headers: agentToken ? { Authorization: `Bearer ${agentToken}` } : {},
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`The agent answered ${response.status}.`);
+  return response.json();
+}
+
+/*
+ * Returns { reply, draft, suggestions, quickReplies, agent, runId? }. draft is the whole
  * updated draft: fields the customer set themselves (draft.locked) are kept.
  */
 export async function respond(context) {

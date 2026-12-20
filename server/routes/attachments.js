@@ -1,6 +1,7 @@
 import express from 'express';
 import { db } from '../db/index.js';
 import { isStaff, requireUser } from '../lib/auth.js';
+import { verifyAttachment } from '../lib/signed-urls.js';
 
 // Vercel refuses request bodies over 4.5 MB, so uploads stay below that on every host.
 export const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
@@ -57,6 +58,25 @@ export function attachmentRoutes(app, { canAccess }) {
     );
     const id = rows[0].id;
     res.status(201).json({ attachment: { id, url: `/api/attachments/${id}`, filename, contentType, size: data.length } });
+  });
+
+  // The AI agent reads attachments through short-lived signed links, without a user session.
+  // See server/lib/signed-urls.js. Anything wrong answers the same 404, so links can't be probed.
+  app.get('/api/agent/attachments/:id', async (req, res) => {
+    const { id } = req.params;
+    if (!isAttachmentId(id) || !verifyAttachment(id, req.query.expires, req.query.sig)) {
+      return res.status(404).json({ error: 'File not found.' });
+    }
+    const { rows } = await db.query('SELECT content_type, data FROM attachments WHERE id = $1', [id]);
+    if (!rows[0]) return res.status(404).json({ error: 'File not found.' });
+    res.set({
+      'Content-Type': rows[0].content_type,
+      'Content-Disposition': 'attachment',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    });
+    res.send(rows[0].data);
   });
 
   app.get('/api/attachments/:id', requireUser, async (req, res) => {
